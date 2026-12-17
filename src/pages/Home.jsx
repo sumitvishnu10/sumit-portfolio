@@ -1,6 +1,5 @@
-import React, { useLayoutEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import Hero from '../components/sections/Hero';
@@ -11,75 +10,92 @@ import FeaturedProjects from '../components/sections/FeaturedProjects';
 import GithubProjects from '../components/sections/GithubProjects';
 import Certifications from '../components/sections/Certifications';
 import Contact from '../components/sections/Contact';
-
 import NyxoraSection from '../components/sections/NyxoraSection';
+import { gsap, useGSAP, MOTION, refreshScrollTriggers } from '../config/motion';
 
 export default function Home() {
   const containerRef = useRef(null);
+  const location = useLocation();
 
-  useLayoutEffect(() => {
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) return;
-
-    gsap.registerPlugin(ScrollTrigger);
-    
-    const changeColor = (bg, text) => {
-      gsap.to(containerRef.current, {
-        '--color-bg': bg,
-        '--color-cloud': bg,
-        '--color-soft-sky': bg,
-        '--color-text': text || '#253129',
-        duration: 1.5,
-        ease: 'power2.inOut',
-        overwrite: 'auto'
-      });
-    };
-
-    let ctx = gsap.context(() => {
-      // Default / Hero / About - Forest
-      ScrollTrigger.create({
-        trigger: '#about', start: 'top 50%', end: 'bottom 50%',
-        onEnter: () => changeColor('#FCFAF5'),
-        onEnterBack: () => changeColor('#FCFAF5')
-      });
-      // Skills - Grassland
-      ScrollTrigger.create({
-        trigger: '#skills', start: 'top 50%', end: 'bottom 50%',
-        onEnter: () => changeColor('#E8F0E1'),
-        onEnterBack: () => changeColor('#E8F0E1')
-      });
-      // Projects - Sunset
-      ScrollTrigger.create({
-        trigger: '#projects', start: 'top 50%', end: 'bottom 50%',
-        onEnter: () => changeColor('#F4E3D7'),
-        onEnterBack: () => changeColor('#F4E3D7')
-      });
-      // Experience - Twilight
-      ScrollTrigger.create({
-        trigger: '#experience', start: 'top 50%', end: 'bottom 50%',
-        onEnter: () => changeColor('#E1E0EA'),
-        onEnterBack: () => changeColor('#E1E0EA')
-      });
-      // Contact - Night
-      ScrollTrigger.create({
-        trigger: '#contact', start: 'top 60%', end: 'bottom 50%',
-        onEnter: () => changeColor('#1E212B', '#F5F1E8'),
-        onEnterBack: () => changeColor('#1E212B', '#F5F1E8')
-      });
-    }, containerRef);
-    
-    return () => ctx.revert();
+  useEffect(() => {
+    document.title = 'Sumit Vishnu | Full-Stack Developer';
+    document.fonts?.ready.then(() => refreshScrollTriggers());
+    window.addEventListener('load', refreshScrollTriggers);
+    return () => window.removeEventListener('load', refreshScrollTriggers);
   }, []);
 
+  useEffect(() => {
+    const targetId = location.state?.scrollTo || (location.hash ? location.hash.slice(1) : null);
+    if (!targetId) return;
+
+    const timer = setTimeout(() => {
+      const el = document.getElementById(targetId);
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 120);
+
+    return () => clearTimeout(timer);
+  }, [location.state, location.hash]);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION.queries.allowMotion, () => {
+        gsap.to(containerRef.current, {
+          '--color-bg': '#FCFAF5',
+          '--color-cloud': '#FCFAF5',
+          '--color-soft-sky': '#FCFAF5',
+          '--color-text': '#253129',
+          scrollTrigger: { trigger: '#about', start: 'top 80%', end: 'top 20%', scrub: 1 },
+        });
+
+        gsap.to(containerRef.current, {
+          '--color-bg': '#E8F0E1',
+          '--color-cloud': '#E8F0E1',
+          '--color-soft-sky': '#E8F0E1',
+          scrollTrigger: { trigger: '#skills', start: 'top 80%', end: 'top 20%', scrub: 1 },
+        });
+
+        gsap.to(containerRef.current, {
+          '--color-bg': '#F4E3D7',
+          '--color-cloud': '#F4E3D7',
+          '--color-soft-sky': '#F4E3D7',
+          scrollTrigger: { trigger: '#projects', start: 'top 80%', end: 'top 20%', scrub: 1 },
+        });
+
+        gsap.to(containerRef.current, {
+          '--color-bg': '#E1E0EA',
+          '--color-cloud': '#E1E0EA',
+          '--color-soft-sky': '#E1E0EA',
+          scrollTrigger: { trigger: '#experience', start: 'top 80%', end: 'top 20%', scrub: 1 },
+        });
+
+        gsap.to(containerRef.current, {
+          '--color-bg': '#1E212B',
+          '--color-cloud': '#1E212B',
+          '--color-soft-sky': '#1E212B',
+          '--color-text': '#F5F1E8',
+          scrollTrigger: { trigger: '#contact', start: 'top 80%', end: 'top 20%', scrub: 1 },
+        });
+      });
+    },
+    { scope: containerRef }
+  );
+
   return (
-    <div ref={containerRef} style={{ 
-      backgroundColor: 'var(--color-bg)', 
-      color: 'var(--color-text)',
-      minHeight: '100vh',
-      transition: 'background-color 0.3s ease'
-    }}>
+    <div
+      ref={containerRef}
+      style={{
+        backgroundColor: 'var(--color-bg)',
+        color: 'var(--color-text)',
+        minHeight: '100vh',
+      }}
+    >
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <Navbar />
-      <main>
+      <main id="main-content">
         <Hero />
         <About />
         <Skills />

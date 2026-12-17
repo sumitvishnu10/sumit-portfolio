@@ -1,72 +1,91 @@
-import React, { useEffect, useRef } from 'react';
-import gsap from 'gsap';
+import { useRef } from 'react';
+import { gsap, useGSAP, MOTION } from '../../config/motion';
 
-export default function MagneticButton({ children, className, onClick, ...props }) {
+export default function MagneticButton({
+  children,
+  className = '',
+  onClick,
+  style = {},
+  type = 'button',
+  ...props
+}) {
   const ref = useRef(null);
 
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
+  useGSAP(
+    () => {
+      const element = ref.current;
+      if (!element) return;
 
-    // We only apply magnetic effect on desktop
-    if (!window.matchMedia("(pointer: fine)").matches) return;
+      const mm = gsap.matchMedia();
+      mm.add(`${MOTION.queries.finePointer} and ${MOTION.queries.allowMotion}`, () => {
+        const xTo = gsap.quickTo(element, 'x', { duration: 0.45, ease: MOTION.ease.out });
+        const yTo = gsap.quickTo(element, 'y', { duration: 0.45, ease: MOTION.ease.out });
 
-    const mouseMove = (e) => {
-      const { clientX, clientY } = e;
-      const { height, width, left, top } = element.getBoundingClientRect();
-      const x = clientX - (left + width / 2);
-      const y = clientY - (top + height / 2);
-      
-      const maxPull = 5; // Maximum magnetic pull in pixels
-      const pullX = (x * 0.1); 
-      const pullY = (y * 0.1);
-      
-      const boundedX = Math.max(-maxPull, Math.min(maxPull, pullX));
-      const boundedY = Math.max(-maxPull, Math.min(maxPull, pullY));
-      
-      gsap.to(element, {
-        x: boundedX,
-        y: boundedY,
-        duration: 0.6,
-        ease: "power3.out"
+        const mouseMove = (e) => {
+          const { height, width, left, top } = element.getBoundingClientRect();
+          const x = e.clientX - (left + width / 2);
+          const y = e.clientY - (top + height / 2);
+          const maxPull = 6;
+          xTo(Math.max(-maxPull, Math.min(maxPull, x * 0.12)));
+          yTo(Math.max(-maxPull, Math.min(maxPull, y * 0.12)));
+        };
+
+        const mouseLeave = () => {
+          gsap.to(element, {
+            x: 0,
+            y: 0,
+            scale: 1,
+            duration: 0.5,
+            ease: 'elastic.out(1, 0.35)',
+          });
+        };
+
+        const mouseDown = () => {
+          gsap.to(element, { scale: 0.96, duration: 0.12, ease: 'power2.out' });
+        };
+
+        const mouseUp = () => {
+          gsap.to(element, { scale: 1, duration: 0.25, ease: MOTION.ease.pop });
+        };
+
+        element.addEventListener('mousemove', mouseMove);
+        element.addEventListener('mouseleave', mouseLeave);
+        element.addEventListener('mousedown', mouseDown);
+        element.addEventListener('mouseup', mouseUp);
+
+        return () => {
+          element.removeEventListener('mousemove', mouseMove);
+          element.removeEventListener('mouseleave', mouseLeave);
+          element.removeEventListener('mousedown', mouseDown);
+          element.removeEventListener('mouseup', mouseUp);
+        };
       });
-    };
-
-    const mouseLeave = () => {
-      gsap.to(element, {
-        x: 0,
-        y: 0,
-        duration: 0.5,
-        ease: "elastic.out(1, 0.3)"
-      });
-    };
-
-    element.addEventListener("mousemove", mouseMove);
-    element.addEventListener("mouseleave", mouseLeave);
-
-    return () => {
-      element.removeEventListener("mousemove", mouseMove);
-      element.removeEventListener("mouseleave", mouseLeave);
-    };
-  }, []);
+    },
+    { scope: ref }
+  );
 
   return (
-    <button 
-      ref={ref} 
-      className={`magnetic ${className}`} 
+    <button
+      ref={ref}
+      type={type}
+      className={`magnetic clickable ${className}`.trim()}
       onClick={onClick}
       style={{
-        display: 'inline-block',
-        padding: '16px 32px',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '0.5rem',
+        padding: '14px 32px',
         backgroundColor: 'var(--color-text)',
         color: 'var(--color-bg)',
         border: 'none',
         borderRadius: '50px',
-        fontSize: '1rem',
+        fontSize: '0.85rem',
+        fontFamily: 'var(--font-primary)',
+        fontWeight: 500,
         textTransform: 'uppercase',
         letterSpacing: '1px',
-        cursor: 'none',
-        ...props.style
+        ...style,
       }}
       {...props}
     >
