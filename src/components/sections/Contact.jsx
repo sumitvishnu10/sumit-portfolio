@@ -1,93 +1,22 @@
 import { useRef, useState } from 'react';
 import { Check, Copy, Loader2, Send } from 'lucide-react';
 import MagneticButton from '../ui/MagneticButton';
+import Footer from '../layout/Footer';
 import { SOCIAL_LINKS } from '../../config/links';
-import { gsap, useGSAP, SplitText, MOTION } from '../../config/motion';
+import { usePanelReveal } from '../../hooks/usePanelReveal';
 
 const EMAIL_ADDRESS = 'sumitvishnu10@gmail.com';
 const CONTACT_ENDPOINT = import.meta.env.VITE_CONTACT_ENDPOINT || '';
 
 export default function Contact() {
-  const sectionRef = useRef(null);
+  const panelRef = useRef(null);
+  usePanelReveal(panelRef);
+
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [status, setStatus] = useState('idle');
   const [statusMessage, setStatusMessage] = useState('');
   const [copied, setCopied] = useState(false);
-
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-
-      mm.add(MOTION.queries.allowMotion, () => {
-        const split = new SplitText('.contact-title', { type: 'words' });
-
-        gsap.from('.contact-landscape-bg', {
-          opacity: 0,
-          scale: 1.06,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: 'top bottom',
-            end: 'center center',
-            scrub: 1,
-          },
-        });
-
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: MOTION.scroll.start,
-            once: true,
-          },
-        });
-
-        tl.fromTo(
-          '.contact-overlay',
-          { opacity: 0.96 },
-          { opacity: 0.85, duration: MOTION.duration.slow, ease: MOTION.ease.inOut }
-        )
-          .from(
-            split.words,
-            {
-              opacity: 0,
-              y: 22,
-              duration: MOTION.duration.base,
-              stagger: MOTION.stagger.words,
-              ease: MOTION.ease.out,
-              clearProps: 'transform,opacity',
-            },
-            '-=0.75'
-          )
-          .from(
-            '.contact-form-wrap',
-            {
-              opacity: 0,
-              y: 24,
-              duration: MOTION.duration.base,
-              ease: MOTION.ease.out,
-              clearProps: 'transform,opacity',
-            },
-            '-=0.45'
-          )
-          .from(
-            '.contact-button',
-            {
-              opacity: 0,
-              y: 16,
-              duration: MOTION.duration.base,
-              stagger: MOTION.stagger.items,
-              ease: MOTION.ease.out,
-              clearProps: 'transform,opacity',
-            },
-            '-=0.45'
-          );
-
-        return () => split.revert();
-      });
-    },
-    { scope: sectionRef }
-  );
 
   const validate = () => {
     const errors = {};
@@ -164,65 +93,88 @@ export default function Contact() {
 
   return (
     <section
+      ref={panelRef}
       id="contact"
-      ref={sectionRef}
-      className="contact-landscape"
-      style={{
-        position: 'relative',
-        padding: 'clamp(5rem, 18vh, 11rem) 4vw clamp(5rem, 14vh, 9rem)',
-        backgroundColor: 'transparent',
-        color: 'var(--color-cloud)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        textAlign: 'center',
-        overflow: 'hidden',
-      }}
+      className="panel contact-panel"
+      data-panel="contact"
+      data-label="Contact"
+      data-theme="night"
     >
-      <div
-        className="contact-landscape-bg bg-parallax"
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundImage: "url('/assets/contact_sunset.webp')",
-          backgroundSize: 'cover',
-          backgroundPosition: 'center bottom',
-          zIndex: 0,
-        }}
-      ></div>
+      <div className="panel-bg-wrap" aria-hidden="true">
+        <img
+          src="/assets/contact_sunset.webp"
+          alt=""
+          className="panel-bg"
+          width={1024}
+          height={1024}
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
 
       <div
-        className="contact-overlay"
+        className="panel-wash"
         aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundColor: '#1E212B',
-          opacity: 0.85,
-          zIndex: 0,
-          pointerEvents: 'none',
-        }}
-      ></div>
+        style={{ backgroundColor: 'rgba(30, 33, 43, 0.86)' }}
+      />
 
-      <div style={{ position: 'relative', zIndex: 2, width: '100%', maxWidth: '1000px', margin: '0 auto' }}>
-        <h2
-          className="contact-title"
-          style={{
-            fontFamily: 'var(--font-secondary)',
-            fontSize: 'clamp(2.4rem, 7vw, 5.5rem)',
-            lineHeight: 1.1,
-            color: 'var(--color-cloud)',
-            marginBottom: 'clamp(2rem, 5vw, 3.5rem)',
-            textShadow: '0 4px 20px rgba(0,0,0,0.2)',
-          }}
-        >
-          LET&apos;S CREATE SOMETHING
-          <br />
-          WORTH REMEMBERING.
-        </h2>
+      <div className="panel-inner contact-grid">
+        <div>
+          <p className="panel-eyebrow panel-fade" style={{ color: 'var(--color-warm-sunlight)' }}>
+            Get in Touch
+          </p>
+          <h2
+            className="panel-heading"
+            style={{ color: 'var(--color-cloud)', marginBottom: '1.25rem' }}
+          >
+            LET&apos;S CREATE SOMETHING WORTH REMEMBERING.
+          </h2>
+          <p
+            className="panel-fade"
+            style={{ color: 'rgba(245, 241, 232, 0.82)', maxWidth: '460px', marginBottom: '2rem' }}
+          >
+            Open for freelance projects, internships, collaborations, and product builds.
+          </p>
 
-        <div className="contact-form-wrap">
+          <div className="panel-fade" style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
+            <MagneticButton
+              onClick={() => {
+                window.location.href = SOCIAL_LINKS.emailWithSubject;
+              }}
+              style={{
+                backgroundColor: 'var(--color-cloud)',
+                color: 'var(--color-primary)',
+                minHeight: '44px',
+              }}
+            >
+              Email Directly
+            </MagneticButton>
+            <MagneticButton
+              onClick={() => window.open(SOCIAL_LINKS.github, '_blank', 'noopener,noreferrer')}
+              style={{
+                backgroundColor: 'transparent',
+                border: '1px solid var(--color-warm-sunlight)',
+                color: 'var(--color-warm-sunlight)',
+                minHeight: '44px',
+              }}
+            >
+              GitHub
+            </MagneticButton>
+            <MagneticButton
+              onClick={() => window.open(SOCIAL_LINKS.linkedin, '_blank', 'noopener,noreferrer')}
+              style={{
+                backgroundColor: 'transparent',
+                border: '1px solid var(--color-warm-sunlight)',
+                color: 'var(--color-warm-sunlight)',
+                minHeight: '44px',
+              }}
+            >
+              LinkedIn
+            </MagneticButton>
+          </div>
+        </div>
+
+        <div className="panel-fade">
           <form className="contact-form" onSubmit={handleSubmit} noValidate>
             <div>
               <label htmlFor="contact-name" className="contact-label">
@@ -237,19 +189,15 @@ export default function Contact() {
                 placeholder="Your name"
                 value={formData.name}
                 onChange={(e) => {
-                  setFormData((prev) => ({ ...prev, name: e.target.value }));
-                  if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: '' }));
+                  setFormData((p) => ({ ...p, name: e.target.value }));
+                  if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: '' }));
                 }}
                 aria-invalid={Boolean(fieldErrors.name)}
                 aria-describedby={fieldErrors.name ? 'contact-name-error' : undefined}
                 className="contact-input"
               />
               {fieldErrors.name && (
-                <p
-                  id="contact-name-error"
-                  role="alert"
-                  style={{ color: '#F7A8A8', fontSize: '0.82rem', marginTop: '0.35rem' }}
-                >
+                <p id="contact-name-error" role="alert" style={{ color: '#F7A8A8', fontSize: '0.8rem', marginTop: '0.3rem' }}>
                   {fieldErrors.name}
                 </p>
               )}
@@ -268,19 +216,15 @@ export default function Contact() {
                 placeholder="you@example.com"
                 value={formData.email}
                 onChange={(e) => {
-                  setFormData((prev) => ({ ...prev, email: e.target.value }));
-                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: '' }));
+                  setFormData((p) => ({ ...p, email: e.target.value }));
+                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
                 }}
                 aria-invalid={Boolean(fieldErrors.email)}
                 aria-describedby={fieldErrors.email ? 'contact-email-error' : undefined}
                 className="contact-input"
               />
               {fieldErrors.email && (
-                <p
-                  id="contact-email-error"
-                  role="alert"
-                  style={{ color: '#F7A8A8', fontSize: '0.82rem', marginTop: '0.35rem' }}
-                >
+                <p id="contact-email-error" role="alert" style={{ color: '#F7A8A8', fontSize: '0.8rem', marginTop: '0.3rem' }}>
                   {fieldErrors.email}
                 </p>
               )}
@@ -293,25 +237,21 @@ export default function Contact() {
               <textarea
                 id="contact-message"
                 name="message"
-                rows={4}
+                rows={3}
                 required
                 placeholder="Tell me about your project or idea..."
                 value={formData.message}
                 onChange={(e) => {
-                  setFormData((prev) => ({ ...prev, message: e.target.value }));
-                  if (fieldErrors.message) setFieldErrors((prev) => ({ ...prev, message: '' }));
+                  setFormData((p) => ({ ...p, message: e.target.value }));
+                  if (fieldErrors.message) setFieldErrors((p) => ({ ...p, message: '' }));
                 }}
                 aria-invalid={Boolean(fieldErrors.message)}
                 aria-describedby={fieldErrors.message ? 'contact-message-error' : undefined}
                 className="contact-input"
-                style={{ resize: 'vertical', minHeight: '110px' }}
+                style={{ resize: 'vertical', minHeight: '96px' }}
               />
               {fieldErrors.message && (
-                <p
-                  id="contact-message-error"
-                  role="alert"
-                  style={{ color: '#F7A8A8', fontSize: '0.82rem', marginTop: '0.35rem' }}
-                >
+                <p id="contact-message-error" role="alert" style={{ color: '#F7A8A8', fontSize: '0.8rem', marginTop: '0.3rem' }}>
                   {fieldErrors.message}
                 </p>
               )}
@@ -322,50 +262,39 @@ export default function Contact() {
                 role={status === 'error' ? 'alert' : 'status'}
                 aria-live="polite"
                 style={{
-                  padding: '0.85rem 1rem',
-                  borderRadius: '10px',
-                  fontSize: '0.9rem',
-                  lineHeight: 1.5,
+                  padding: '0.75rem 0.9rem',
+                  borderRadius: '8px',
+                  fontSize: 'var(--text-sm)',
                   backgroundColor:
-                    status === 'success'
-                      ? 'rgba(125, 150, 95, 0.22)'
-                      : status === 'error'
-                        ? 'rgba(220, 90, 90, 0.2)'
-                        : 'rgba(245, 241, 232, 0.1)',
+                    status === 'success' ? 'rgba(125, 150, 95, 0.24)' : 'rgba(220, 90, 90, 0.22)',
                   border:
                     status === 'success'
                       ? '1px solid rgba(125, 150, 95, 0.5)'
-                      : status === 'error'
-                        ? '1px solid rgba(247, 168, 168, 0.45)'
-                        : '1px solid rgba(245, 241, 232, 0.2)',
-                  color: 'var(--color-cloud)',
+                      : '1px solid rgba(247, 168, 168, 0.45)',
                 }}
               >
                 {statusMessage}
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '0.25rem' }}>
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
               <MagneticButton
                 type="submit"
                 disabled={status === 'loading'}
                 style={{
                   backgroundColor: 'var(--color-warm-sunlight)',
                   color: 'var(--color-primary)',
-                  padding: '13px 28px',
-                  fontWeight: 600,
+                  minHeight: '44px',
                   opacity: status === 'loading' ? 0.75 : 1,
                 }}
               >
                 {status === 'loading' ? (
                   <>
-                    <Loader2 size={16} aria-hidden="true" />
-                    Sending...
+                    <Loader2 size={16} aria-hidden="true" /> Sending...
                   </>
                 ) : (
                   <>
-                    <Send size={15} aria-hidden="true" />
-                    Send Message
+                    <Send size={15} aria-hidden="true" /> Send Message
                   </>
                 )}
               </MagneticButton>
@@ -373,19 +302,10 @@ export default function Contact() {
               <button
                 type="button"
                 onClick={handleCopyEmail}
-                className="clickable interactive-link"
+                className="btn-pill clickable"
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '12px 20px',
-                  borderRadius: '50px',
                   border: '1px solid rgba(245, 241, 232, 0.28)',
-                  backgroundColor: 'transparent',
                   color: 'var(--color-cloud)',
-                  fontSize: '0.8rem',
-                  letterSpacing: '1px',
-                  textTransform: 'uppercase',
                 }}
               >
                 {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
@@ -394,60 +314,9 @@ export default function Contact() {
             </div>
           </form>
         </div>
-
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
-          <MagneticButton
-            className="contact-button"
-            style={{
-              backgroundColor: 'var(--color-cloud)',
-              color: 'var(--color-primary)',
-              padding: '14px 32px',
-              borderRadius: '50px',
-              fontSize: '0.85rem',
-              textTransform: 'uppercase',
-              letterSpacing: '2px',
-              border: 'none',
-            }}
-            onClick={() => {
-              window.location.href = SOCIAL_LINKS.emailWithSubject;
-            }}
-          >
-            Email Directly
-          </MagneticButton>
-          <MagneticButton
-            className="contact-button"
-            style={{
-              backgroundColor: 'transparent',
-              border: '1px solid var(--color-warm-sunlight)',
-              color: 'var(--color-warm-sunlight)',
-              padding: '14px 32px',
-              borderRadius: '50px',
-              fontSize: '0.85rem',
-              textTransform: 'uppercase',
-              letterSpacing: '2px',
-            }}
-            onClick={() => window.open(SOCIAL_LINKS.github, '_blank', 'noopener,noreferrer')}
-          >
-            GitHub
-          </MagneticButton>
-          <MagneticButton
-            className="contact-button"
-            style={{
-              backgroundColor: 'transparent',
-              border: '1px solid var(--color-warm-sunlight)',
-              color: 'var(--color-warm-sunlight)',
-              padding: '14px 32px',
-              borderRadius: '50px',
-              fontSize: '0.85rem',
-              textTransform: 'uppercase',
-              letterSpacing: '2px',
-            }}
-            onClick={() => window.open(SOCIAL_LINKS.linkedin, '_blank', 'noopener,noreferrer')}
-          >
-            LinkedIn
-          </MagneticButton>
-        </div>
       </div>
+
+      <Footer integrated />
     </section>
   );
 }

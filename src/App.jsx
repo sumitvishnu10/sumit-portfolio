@@ -22,8 +22,8 @@ function AnimatedRoutes() {
       const mm = gsap.matchMedia();
       mm.add(MOTION.queries.allowMotion, () => {
         gsap.from(routeRef.current, {
-          opacity: 0.85,
-          y: 12,
+          opacity: 0,
+          y: 16,
           duration: MOTION.duration.fast,
           ease: MOTION.ease.out,
           clearProps: 'transform,opacity',
@@ -43,6 +43,7 @@ function AnimatedRoutes() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/project/:id" element={<ProjectDetail />} />
+        <Route path="/projects/:id" element={<ProjectDetail />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </div>

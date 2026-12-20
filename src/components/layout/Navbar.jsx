@@ -13,141 +13,28 @@ const NAV_ITEMS = [
   { label: 'Contact', id: 'contact' },
 ];
 
-export default function Navbar() {
+export default function Navbar({ onNavigateSection, activeSectionId, isDark = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
   const headerRef = useRef(null);
-  const navRef = useRef(null);
   const drawerRef = useRef(null);
-  const menuOpenRef = useRef(false);
-  const hasAnimatedNavRef = useRef(false);
   const location = useLocation();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    menuOpenRef.current = menuOpen;
-  }, [menuOpen]);
-
-  // Initial subtle navbar reveal + scroll-direction show/hide
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-
-      mm.add(MOTION.queries.allowMotion, () => {
-        const navEl = navRef.current;
-        if (!navEl) return;
-
-        if (!hasAnimatedNavRef.current) {
-          hasAnimatedNavRef.current = true;
-          gsap.from(navEl, {
-            y: -16,
-            opacity: 0,
-            duration: MOTION.duration.base,
-            ease: MOTION.ease.out,
-            clearProps: 'transform,opacity',
-          });
-        }
-
-        let isHidden = false;
-        let lastScrollY = window.scrollY;
-
-        const showNav = () => {
-          if (!isHidden) return;
-          isHidden = false;
-          gsap.to(navEl, {
-            yPercent: 0,
-            opacity: 1,
-            duration: MOTION.duration.fast,
-            ease: MOTION.ease.out,
-            overwrite: 'auto',
-            clearProps: 'transform,pointerEvents',
-          });
-        };
-
-        const hideNav = () => {
-          if (isHidden || menuOpenRef.current) return;
-          if (headerRef.current?.contains(document.activeElement)) return;
-          isHidden = true;
-          gsap.to(navEl, {
-            yPercent: -140,
-            opacity: 0,
-            duration: MOTION.duration.fast,
-            ease: 'power2.in',
-            overwrite: 'auto',
-            pointerEvents: 'none',
-          });
-        };
-
-        const onScroll = () => {
-          const currentY = window.scrollY;
-          const delta = currentY - lastScrollY;
-          lastScrollY = currentY;
-
-          if (currentY < 120 || delta < -4) {
-            showNav();
-          } else if (delta > 6 && currentY > 160) {
-            hideNav();
-          }
-        };
-
-        const headerEl = headerRef.current;
-        window.addEventListener('scroll', onScroll, { passive: true });
-        headerEl?.addEventListener('focusin', showNav);
-
-        return () => {
-          window.removeEventListener('scroll', onScroll);
-          headerEl?.removeEventListener('focusin', showNav);
-        };
-      });
-
-      mm.add(`${MOTION.queries.finePointer} and ${MOTION.queries.allowMotion}`, () => {
-        const links = headerRef.current?.querySelectorAll('.nav-link') || [];
-        const cleanups = [];
-        links.forEach((link) => {
-          const onEnter = () => gsap.to(link, { y: -1.5, duration: 0.2, ease: MOTION.ease.out });
-          const onLeave = () => gsap.to(link, { y: 0, duration: 0.25, ease: MOTION.ease.out });
-          link.addEventListener('mouseenter', onEnter);
-          link.addEventListener('mouseleave', onLeave);
-          cleanups.push(() => {
-            link.removeEventListener('mouseenter', onEnter);
-            link.removeEventListener('mouseleave', onLeave);
-          });
-        });
-        return () => cleanups.forEach((fn) => fn());
-      });
-    },
-    { scope: headerRef }
-  );
-
-  // Smooth GSAP open/close animation for mobile drawer
   useGSAP(
     () => {
       if (!drawerMounted || !drawerRef.current) return;
       const reduced = window.matchMedia(MOTION.queries.reducedMotion).matches;
 
       if (menuOpen) {
-        gsap.set('.site-nav', { yPercent: 0, opacity: 1, clearProps: 'pointerEvents' });
         if (reduced) {
           gsap.set(drawerRef.current, { opacity: 1, y: 0 });
           return;
         }
-        const tl = gsap.timeline();
-        tl.fromTo(
+        gsap.fromTo(
           drawerRef.current,
-          { opacity: 0, y: -12, scale: 0.98 },
-          { opacity: 1, y: 0, scale: 1, duration: MOTION.duration.fast, ease: MOTION.ease.out }
-        ).fromTo(
-          drawerRef.current.querySelectorAll('.nav-mobile-item'),
-          { opacity: 0, x: -10 },
-          {
-            opacity: 1,
-            x: 0,
-            duration: 0.25,
-            stagger: 0.04,
-            ease: MOTION.ease.gentle,
-            clearProps: 'transform,opacity',
-          },
-          '-=0.18'
+          { opacity: 0, y: -10 },
+          { opacity: 1, y: 0, duration: MOTION.duration.fast, ease: MOTION.ease.out }
         );
       } else {
         if (reduced) {
@@ -157,8 +44,7 @@ export default function Navbar() {
         gsap.to(drawerRef.current, {
           opacity: 0,
           y: -8,
-          scale: 0.98,
-          duration: 0.22,
+          duration: 0.2,
           ease: 'power2.in',
           onComplete: () => setDrawerMounted(false),
         });
@@ -166,19 +52,6 @@ export default function Navbar() {
     },
     { scope: headerRef, dependencies: [menuOpen, drawerMounted] }
   );
-
-  const closeMenu = () => {
-    setMenuOpen(false);
-  };
-
-  const toggleMenu = () => {
-    if (menuOpen) {
-      setMenuOpen(false);
-    } else {
-      setDrawerMounted(true);
-      setMenuOpen(true);
-    }
-  };
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -198,73 +71,72 @@ export default function Navbar() {
     };
   }, []);
 
-  const handleSectionClick = (e, id) => {
+  const toggleMenu = () => {
+    if (menuOpen) {
+      setMenuOpen(false);
+    } else {
+      setDrawerMounted(true);
+      setMenuOpen(true);
+    }
+  };
+
+  const handleNavClick = (e, id) => {
     e.preventDefault();
-    closeMenu();
+    setMenuOpen(false);
 
-    const scrollToTarget = () => {
-      const target = document.getElementById(id);
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth' });
-      }
-    };
-
-    if (location.pathname === '/') {
-      scrollToTarget();
+    if (location.pathname === '/' && onNavigateSection) {
+      onNavigateSection(id);
+    } else if (location.pathname === '/') {
+      document.getElementById(id)?.scrollIntoView();
     } else {
       navigate('/', { state: { scrollTo: id } });
     }
   };
 
+  const handleBrandClick = (e) => {
+    setMenuOpen(false);
+    if (location.pathname === '/' && onNavigateSection) {
+      e.preventDefault();
+      onNavigateSection(0);
+    }
+  };
+
   const handleResumeClick = () => {
-    closeMenu();
+    setMenuOpen(false);
     window.open(SOCIAL_LINKS.resume, '_blank', 'noopener,noreferrer');
   };
 
   return (
-    <header ref={headerRef} className="site-nav-wrapper">
-      <nav ref={navRef} className="site-nav" aria-label="Primary navigation">
-        <Link
-          to="/"
-          onClick={() => {
-            closeMenu();
-            if (location.pathname === '/') {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-          }}
-          className="clickable"
-          style={{
-            fontFamily: 'var(--font-secondary)',
-            fontSize: '1.25rem',
-            fontWeight: 600,
-            letterSpacing: '1px',
-            color: 'var(--color-primary)',
-            flexShrink: 0,
-          }}
-        >
+    <header ref={headerRef} className={`site-header ${isDark ? 'site-header--dark' : ''}`}>
+      <nav className="site-nav" aria-label="Primary navigation">
+        <Link to="/" onClick={handleBrandClick} className="nav-brand clickable">
           Sumit.
         </Link>
 
         <div className="site-nav-links">
-          {NAV_ITEMS.map((item) => (
-            <a
-              key={item.id}
-              href={`/#${item.id}`}
-              onClick={(e) => handleSectionClick(e, item.id)}
-              className="nav-link clickable"
-            >
-              {item.label}
-            </a>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeSectionId === item.id || (item.id === 'projects' && activeSectionId?.startsWith('project-'));
+            return (
+              <a
+                key={item.id}
+                href={`/#${item.id}`}
+                onClick={(e) => handleNavClick(e, item.id)}
+                className={`nav-link clickable ${isActive ? 'is-active' : ''}`}
+              >
+                {item.label}
+              </a>
+            );
+          })}
           <MagneticButton
             onClick={handleResumeClick}
             aria-label="Open Sumit's Resume in a new tab"
             style={{
               backgroundColor: 'transparent',
-              border: '1px solid var(--color-primary)',
-              color: 'var(--color-primary)',
+              border: `1px solid ${isDark ? 'var(--color-warm-sunlight)' : 'var(--color-primary)'}`,
+              color: isDark ? 'var(--color-warm-sunlight)' : 'var(--color-primary)',
               padding: '8px 20px',
-              fontSize: '0.8rem',
+              fontSize: 'var(--text-xs)',
+              minHeight: '40px',
             }}
           >
             Resume
@@ -283,25 +155,23 @@ export default function Navbar() {
         </button>
       </nav>
 
+      <div className="nav-progress-track" aria-hidden="true">
+        <div className="nav-progress-bar" />
+      </div>
+
       {drawerMounted && (
-        <div
-          ref={drawerRef}
-          id="mobile-nav-drawer"
-          className="nav-mobile-drawer"
-          role="region"
-          aria-label="Mobile menu"
-        >
+        <div ref={drawerRef} id="mobile-nav-drawer" className="nav-mobile-drawer" role="region" aria-label="Mobile menu">
           {NAV_ITEMS.map((item) => (
             <a
               key={item.id}
               href={`/#${item.id}`}
-              onClick={(e) => handleSectionClick(e, item.id)}
-              className="nav-mobile-link nav-mobile-item clickable"
+              onClick={(e) => handleNavClick(e, item.id)}
+              className="nav-mobile-link clickable"
             >
               {item.label}
             </a>
           ))}
-          <div className="nav-mobile-item" style={{ paddingTop: '0.75rem' }}>
+          <div style={{ paddingTop: '0.85rem' }}>
             <MagneticButton
               onClick={handleResumeClick}
               style={{
@@ -309,7 +179,7 @@ export default function Navbar() {
                 backgroundColor: 'var(--color-primary)',
                 color: 'var(--color-cloud)',
                 padding: '12px 20px',
-                fontSize: '0.85rem',
+                minHeight: '44px',
               }}
             >
               Resume

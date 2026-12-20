@@ -1,41 +1,37 @@
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
+import { Observer } from 'gsap/Observer';
 import { SplitText } from 'gsap/SplitText';
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
+gsap.registerPlugin(useGSAP, ScrollTrigger, ScrollToPlugin, Observer, SplitText);
 
 export const MOTION = {
   duration: {
     fast: 0.35,
     base: 0.65,
-    slow: 1.0,
-    heroIntro: 0.75,
+    slow: 0.95,
+    snap: 0.72,
+    intro: 0.8,
   },
   ease: {
     out: 'power3.out',
-    inOut: 'power2.inOut',
+    inOut: 'power3.inOut',
+    snap: 'power2.inOut',
     gentle: 'power2.out',
     pop: 'back.out(1.4)',
     sine: 'sine.inOut',
   },
   stagger: {
-    chars: 0.02,
+    chars: 0.022,
     words: 0.045,
-    lines: 0.08,
-    items: 0.1,
-    cards: 0.14,
-  },
-  scroll: {
-    start: 'top 82%',
-    earlyStart: 'top 90%',
-    lateStart: 'top 70%',
+    lines: 0.09,
+    items: 0.09,
   },
   queries: {
-    desktop: '(min-width: 1024px)',
-    tabletUp: '(min-width: 768px)',
-    mobile: '(max-width: 767px)',
-    belowDesktop: '(max-width: 1023px)',
+    desktopSnap: '(min-width: 768px) and (pointer: fine)',
+    touchOrMobile: '(max-width: 767px), (pointer: coarse)',
     finePointer: '(hover: hover) and (pointer: fine)',
     reducedMotion: '(prefers-reduced-motion: reduce)',
     allowMotion: '(prefers-reduced-motion: no-preference)',
@@ -48,4 +44,4 @@ export function refreshScrollTriggers() {
   });
 }
 
-export { gsap, useGSAP, ScrollTrigger, SplitText };
+export { gsap, useGSAP, ScrollTrigger, ScrollToPlugin, Observer, SplitText };

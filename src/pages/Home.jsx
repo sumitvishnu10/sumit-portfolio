@@ -1,21 +1,23 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
-import Footer from '../components/layout/Footer';
+import PanelDots from '../components/layout/PanelDots';
 import Hero from '../components/sections/Hero';
 import About from '../components/sections/About';
-import Experience from '../components/sections/Experience';
 import Skills from '../components/sections/Skills';
 import FeaturedProjects from '../components/sections/FeaturedProjects';
 import GithubProjects from '../components/sections/GithubProjects';
+import Experience from '../components/sections/Experience';
 import Certifications from '../components/sections/Certifications';
-import Contact from '../components/sections/Contact';
 import NyxoraSection from '../components/sections/NyxoraSection';
-import { gsap, useGSAP, MOTION, refreshScrollTriggers } from '../config/motion';
+import Contact from '../components/sections/Contact';
+import { useSnapScroll } from '../hooks/useSnapScroll';
+import { refreshScrollTriggers } from '../config/motion';
 
 export default function Home() {
-  const containerRef = useRef(null);
+  const stageRef = useRef(null);
   const location = useLocation();
+  const { activeIndex, panelsMeta, isDarkHeader, scrollToPanel } = useSnapScroll(stageRef);
 
   useEffect(() => {
     document.title = 'Sumit Vishnu | Full-Stack Developer';
@@ -29,74 +31,35 @@ export default function Home() {
     if (!targetId) return;
 
     const timer = setTimeout(() => {
-      const el = document.getElementById(targetId);
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-    }, 120);
+      scrollToPanel(targetId);
+    }, 100);
 
     return () => clearTimeout(timer);
-  }, [location.state, location.hash]);
+  }, [location.state, location.hash, scrollToPanel]);
 
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-
-      mm.add(MOTION.queries.allowMotion, () => {
-        gsap.to(containerRef.current, {
-          '--color-bg': '#FCFAF5',
-          '--color-cloud': '#FCFAF5',
-          '--color-soft-sky': '#FCFAF5',
-          '--color-text': '#253129',
-          scrollTrigger: { trigger: '#about', start: 'top 80%', end: 'top 20%', scrub: 1 },
-        });
-
-        gsap.to(containerRef.current, {
-          '--color-bg': '#E8F0E1',
-          '--color-cloud': '#E8F0E1',
-          '--color-soft-sky': '#E8F0E1',
-          scrollTrigger: { trigger: '#skills', start: 'top 80%', end: 'top 20%', scrub: 1 },
-        });
-
-        gsap.to(containerRef.current, {
-          '--color-bg': '#F4E3D7',
-          '--color-cloud': '#F4E3D7',
-          '--color-soft-sky': '#F4E3D7',
-          scrollTrigger: { trigger: '#projects', start: 'top 80%', end: 'top 20%', scrub: 1 },
-        });
-
-        gsap.to(containerRef.current, {
-          '--color-bg': '#E1E0EA',
-          '--color-cloud': '#E1E0EA',
-          '--color-soft-sky': '#E1E0EA',
-          scrollTrigger: { trigger: '#experience', start: 'top 80%', end: 'top 20%', scrub: 1 },
-        });
-
-        gsap.to(containerRef.current, {
-          '--color-bg': '#1E212B',
-          '--color-cloud': '#1E212B',
-          '--color-soft-sky': '#1E212B',
-          '--color-text': '#F5F1E8',
-          scrollTrigger: { trigger: '#contact', start: 'top 80%', end: 'top 20%', scrub: 1 },
-        });
-      });
-    },
-    { scope: containerRef }
-  );
+  const activeSectionId = panelsMeta[activeIndex]?.id;
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        backgroundColor: 'var(--color-bg)',
-        color: 'var(--color-text)',
-        minHeight: '100vh',
-      }}
-    >
+    <div ref={stageRef} className="panels-stage">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <Navbar />
+
+      <Navbar
+        onNavigateSection={scrollToPanel}
+        activeSectionId={activeSectionId}
+        isDark={isDarkHeader}
+      />
+
+      <PanelDots
+        panels={panelsMeta}
+        activeIndex={activeIndex}
+        onSelect={scrollToPanel}
+        isDark={isDarkHeader}
+      />
+
       <main id="main-content">
-        <Hero />
+        <Hero onExploreWork={() => scrollToPanel('projects')} />
         <About />
         <Skills />
         <FeaturedProjects />
@@ -106,7 +69,6 @@ export default function Home() {
         <NyxoraSection />
         <Contact />
       </main>
-      <Footer />
     </div>
   );
 }
