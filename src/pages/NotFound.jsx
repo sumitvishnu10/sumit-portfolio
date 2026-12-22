@@ -1,13 +1,18 @@
 import { useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
-import MagneticButton from '../components/ui/MagneticButton';
-import { gsap, useGSAP, SplitText, MOTION } from '../config/motion';
+import TransitionLink from '../components/ui/TransitionLink';
+import RollingText from '../components/ui/RollingText';
+import { useRouteTransition } from '../context/uiContexts';
+import { gsap, useGSAP, MOTION } from '../config/motion';
+import { useSplitText } from '../hooks/useSplitText';
+import { useMagnetic } from '../hooks/useMagnetic';
 
 export default function NotFound() {
-  const navigate = useNavigate();
+  const { navigateWithTransition } = useRouteTransition();
   const pageRef = useRef(null);
+
+  useSplitText(pageRef, '.notfound-heading', { scroll: false, delay: 0.1 });
+  useMagnetic(pageRef, '[data-magnetic]');
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -19,8 +24,6 @@ export default function NotFound() {
       const mm = gsap.matchMedia();
 
       mm.add(MOTION.queries.allowMotion, () => {
-        const split = new SplitText('.notfound-heading', { type: 'lines,words', mask: 'lines' });
-
         gsap
           .timeline()
           .from('.notfound-code', {
@@ -30,18 +33,6 @@ export default function NotFound() {
             ease: MOTION.ease.out,
             clearProps: 'transform,opacity',
           })
-          .from(
-            split.words,
-            {
-              yPercent: 110,
-              opacity: 0,
-              duration: MOTION.duration.base,
-              stagger: MOTION.stagger.words,
-              ease: MOTION.ease.out,
-              clearProps: 'transform,opacity',
-            },
-            '-=0.3'
-          )
           .from(
             '.notfound-elem',
             {
@@ -54,8 +45,6 @@ export default function NotFound() {
             },
             '-=0.25'
           );
-
-        return () => split.revert();
       });
     },
     { scope: pageRef }
@@ -63,13 +52,9 @@ export default function NotFound() {
 
   return (
     <div ref={pageRef} style={{ minHeight: '100svh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--color-bg)' }}>
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
-      <Navbar />
-
       <main
         id="main-content"
+        className="section-container"
         style={{
           flex: 1,
           display: 'flex',
@@ -77,7 +62,8 @@ export default function NotFound() {
           alignItems: 'center',
           justifyContent: 'center',
           textAlign: 'center',
-          padding: 'calc(var(--nav-height) + 3rem) var(--gutter) 4rem',
+          paddingTop: '7rem',
+          paddingBottom: '4rem',
           gap: '1.25rem',
         }}
       >
@@ -85,7 +71,7 @@ export default function NotFound() {
           className="notfound-code"
           style={{
             fontFamily: 'var(--font-display)',
-            fontSize: 'var(--text-num)',
+            fontSize: 'clamp(4.5rem, 11vw, 9.5rem)',
             fontStyle: 'italic',
             lineHeight: 0.9,
             color: 'var(--color-secondary)',
@@ -93,25 +79,27 @@ export default function NotFound() {
         >
           404
         </p>
-        <h1 className="notfound-heading panel-heading">You&apos;ve wandered off the trail.</h1>
+        <h1 className="notfound-heading detail-title">You&apos;ve wandered off the trail.</h1>
         <p className="notfound-elem" style={{ maxWidth: '500px', opacity: 0.8 }}>
           The page you&apos;re looking for doesn&apos;t exist or may have moved.
         </p>
         <div className="notfound-elem" style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <MagneticButton
-            onClick={() => navigate('/')}
-            style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-cloud)' }}
+          <button
+            type="button"
+            onClick={() => navigateWithTransition('/')}
+            className="btn-solid"
+            data-magnetic
           >
-            Return Home
-          </MagneticButton>
-          <Link
+            <RollingText>Return Home</RollingText>
+          </button>
+          <TransitionLink
             to="/"
             state={{ scrollTo: 'projects' }}
-            className="btn-pill clickable"
-            style={{ border: '1px solid var(--color-primary)', color: 'var(--color-primary)' }}
+            className="btn-outline"
+            data-magnetic
           >
-            Explore Projects
-          </Link>
+            <RollingText>Explore Projects</RollingText>
+          </TransitionLink>
         </div>
       </main>
 

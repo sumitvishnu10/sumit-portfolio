@@ -1,17 +1,25 @@
 import { useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react';
-import Navbar from '../components/layout/Navbar';
+import { useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, ArrowUpRight, ExternalLink } from 'lucide-react';
 import Footer from '../components/layout/Footer';
-import MagneticButton from '../components/ui/MagneticButton';
-import { PROJECTS, getProjectById } from '../data/projects';
-import { gsap, useGSAP, SplitText, MOTION, refreshScrollTriggers } from '../config/motion';
+import MediaSlot from '../components/ui/MediaSlot';
+import TransitionLink from '../components/ui/TransitionLink';
+import RollingText from '../components/ui/RollingText';
+import { useRouteTransition } from '../context/uiContexts';
+import { FEATURED_PROJECTS, getProjectById } from '../data/projects';
+import { gsap, useGSAP, MOTION, refreshScrollTriggers } from '../config/motion';
+import { useSplitText } from '../hooks/useSplitText';
+import { useMagnetic } from '../hooks/useMagnetic';
 
 export default function ProjectDetail() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const pageRef = useRef(null);
+  const heroMediaRef = useRef(null);
   const project = getProjectById(id);
+  const { navigateWithTransition, consumeFlipSnapshot } = useRouteTransition();
+
+  useSplitText(pageRef, '.detail-title', { scroll: false, delay: 0.1, dependencies: [id] });
+  useMagnetic(pageRef, '[data-magnetic]', [id]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -25,7 +33,50 @@ export default function ProjectDetail() {
       const mm = gsap.matchMedia();
 
       mm.add(MOTION.queries.allowMotion, () => {
-        const split = new SplitText('.detail-title', { type: 'lines,words', mask: 'lines' });
+        const snap = consumeFlipSnapshot(project.id);
+        const mediaEl = heroMediaRef.current;
+
+        if (snap && mediaEl) {
+          const dest = mediaEl.getBoundingClientRect();
+          if (dest.width && dest.height) {
+            const dx = snap.left - dest.left;
+            const dy = snap.top - dest.top;
+            const sx = snap.width / dest.width;
+            const sy = snap.height / dest.height;
+
+            gsap.fromTo(
+              mediaEl,
+              {
+                x: dx,
+                y: dy,
+                scaleX: sx,
+                scaleY: sy,
+                transformOrigin: 'top left',
+              },
+              {
+                x: 0,
+                y: 0,
+                scaleX: 1,
+                scaleY: 1,
+                duration: 0.72,
+                ease: MOTION.ease.expo,
+                clearProps: 'transform',
+              }
+            );
+          }
+        } else if (mediaEl) {
+          gsap.fromTo(
+            mediaEl,
+            { clipPath: 'inset(100% 0% 0% 0%)', opacity: 0.5 },
+            {
+              clipPath: 'inset(0% 0% 0% 0%)',
+              opacity: 1,
+              duration: MOTION.duration.slow,
+              ease: MOTION.ease.expo,
+              clearProps: 'clipPath,opacity',
+            }
+          );
+        }
 
         gsap
           .timeline()
@@ -37,29 +88,6 @@ export default function ProjectDetail() {
             clearProps: 'transform,opacity',
           })
           .from(
-            split.words,
-            {
-              yPercent: 110,
-              opacity: 0,
-              duration: MOTION.duration.base,
-              stagger: MOTION.stagger.words,
-              ease: MOTION.ease.out,
-              clearProps: 'transform,opacity',
-            },
-            '-=0.15'
-          )
-          .from(
-            '.detail-image-frame',
-            {
-              clipPath: 'inset(0 0 100% 0)',
-              scale: 1.04,
-              duration: MOTION.duration.slow,
-              ease: MOTION.ease.inOut,
-              clearProps: 'transform,clipPath',
-            },
-            '-=0.35'
-          )
-          .from(
             '.detail-reveal',
             {
               opacity: 0,
@@ -69,10 +97,42 @@ export default function ProjectDetail() {
               ease: MOTION.ease.out,
               clearProps: 'transform,opacity',
             },
-            '-=0.55'
+            '-=0.25'
+          )
+          .from(
+            '.detail-highlight-item',
+            {
+              opacity: 0,
+              y: 14,
+              duration: 0.48,
+              stagger: MOTION.experience.bulletStagger,
+              ease: MOTION.ease.out,
+              clearProps: 'transform,opacity',
+            },
+            '-=0.35'
+          )
+          .from(
+            '.detail-tech-pill',
+            {
+              opacity: 0,
+              y: 12,
+              scale: 0.82,
+              duration: 0.45,
+              stagger: MOTION.stagger.chips,
+              ease: MOTION.ease.pop,
+              clearProps: 'transform,opacity',
+            },
+            '-=0.35'
           );
+      });
 
-        return () => split.revert();
+      mm.add(MOTION.queries.reduced, () => {
+        gsap.from('.detail-back, .detail-reveal, .detail-highlight-item, .detail-tech-pill', {
+          opacity: 0,
+          duration: MOTION.duration.fast,
+          ease: MOTION.ease.gentle,
+          clearProps: 'opacity',
+        });
       });
     },
     { scope: pageRef, dependencies: [id] }
@@ -81,18 +141,13 @@ export default function ProjectDetail() {
   if (!project) {
     return (
       <div style={{ minHeight: '100svh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--color-bg)' }}>
-        <a href="#main-content" className="skip-link">
-          Skip to main content
-        </a>
-        <Navbar />
         <main
           id="main-content"
+          className="section-container"
           style={{
             flex: 1,
-            padding: 'calc(var(--nav-height) + 4rem) var(--gutter) 4rem',
-            maxWidth: '900px',
-            margin: '0 auto',
-            width: '100%',
+            paddingTop: '7rem',
+            paddingBottom: '4rem',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'flex-start',
@@ -100,241 +155,169 @@ export default function ProjectDetail() {
             gap: '1.25rem',
           }}
         >
-          <p className="panel-eyebrow">Project Not Found</p>
-          <h1 className="panel-heading">We couldn&apos;t find &ldquo;{id}&rdquo;.</h1>
+          <p className="section-kicker">Project Not Found</p>
+          <h1 className="detail-notfound-title">We couldn&apos;t find &ldquo;{id}&rdquo;.</h1>
           <p style={{ opacity: 0.8 }}>
             The project route you opened doesn&apos;t match an active case study.
           </p>
-          <MagneticButton
-            onClick={() => navigate('/', { state: { scrollTo: 'projects' } })}
-            style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-cloud)' }}
+          <button
+            type="button"
+            onClick={() => navigateWithTransition('/', { state: { scrollTo: 'projects' } })}
+            className="btn-solid"
+            data-magnetic
           >
-            View All Projects
-          </MagneticButton>
+            <RollingText>View All Projects</RollingText>
+          </button>
         </main>
         <Footer />
       </div>
     );
   }
 
-  const currentIndex = PROJECTS.findIndex((p) => p.id === project.id);
-  const prevProject = PROJECTS[(currentIndex - 1 + PROJECTS.length) % PROJECTS.length];
-  const nextProject = PROJECTS[(currentIndex + 1) % PROJECTS.length];
+  const currentIndex = FEATURED_PROJECTS.findIndex((p) => p.id === project.id);
+  const pool = currentIndex >= 0 ? FEATURED_PROJECTS : [project];
+  const idx = Math.max(0, currentIndex);
+  const prevProject = pool[(idx - 1 + pool.length) % pool.length];
+  const nextProject = pool[(idx + 1) % pool.length];
 
   return (
     <div ref={pageRef} style={{ minHeight: '100svh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--color-bg)' }}>
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
-      <Navbar />
-
       <main
         id="main-content"
-        style={{
-          flex: 1,
-          padding: 'calc(var(--nav-height) + 2.5rem) var(--gutter) 4rem',
-          maxWidth: '1160px',
-          width: '100%',
-          margin: '0 auto',
-        }}
+        className="section-container"
+        style={{ flex: 1, paddingTop: '6.5rem', paddingBottom: '5rem' }}
       >
         <div className="detail-back" style={{ marginBottom: '2rem' }}>
-          <Link
-            to="/"
-            state={{ scrollTo: 'projects' }}
-            className="interactive-link clickable"
-            style={{
-              fontSize: 'var(--text-xs)',
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.14em',
-              color: 'var(--color-primary)',
-              borderBottom: '1px solid var(--color-primary)',
-            }}
-          >
+          <TransitionLink to="/" state={{ scrollTo: 'projects' }} className="detail-back-link">
             <ArrowLeft size={15} aria-hidden="true" />
-            Back to Projects
-          </Link>
+            <RollingText>Back to Projects</RollingText>
+          </TransitionLink>
         </div>
 
         <header style={{ marginBottom: '2.5rem' }}>
           <div className="detail-reveal" style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <span style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.5rem', color: 'var(--color-earth)', fontWeight: 600 }}>
-              {project.num}
-            </span>
-            <span className="panel-eyebrow" style={{ marginBottom: 0 }}>
-              {project.category}
+            <span className="detail-num">{project.num}</span>
+            <span className="section-kicker" style={{ marginBottom: 0 }}>
+              {[project.category, project.year].filter(Boolean).join(' · ')}
             </span>
           </div>
 
-          <h1
-            className="detail-title"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 'var(--text-2xl)',
-              color: 'var(--color-primary)',
-              marginBottom: '0.75rem',
-            }}
-          >
-            {project.title}
-          </h1>
+          <h1 className="detail-title">{project.title}</h1>
 
-          <p className="detail-reveal" style={{ fontSize: 'var(--text-lg)', color: 'var(--color-secondary)' }}>
-            {project.desc}
-          </p>
+          <p className="detail-reveal detail-subtitle">{project.summary}</p>
         </header>
 
-        <div
-          className="detail-image-frame"
-          style={{
-            borderRadius: 'var(--radius-lg)',
-            overflow: 'hidden',
-            aspectRatio: '16 / 9',
-            maxHeight: '500px',
-            backgroundColor: 'var(--color-soft-sky)',
-            border: '1px solid rgba(138, 113, 88, 0.22)',
-            marginBottom: '3rem',
-          }}
-        >
-          <img
-            src={project.image}
-            alt={`${project.title} — ${project.desc}`}
-            width={1024}
-            height={1024}
-            decoding="async"
-            onLoad={refreshScrollTriggers}
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-            }}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+        <div ref={heroMediaRef} className="detail-hero-media" style={{ marginBottom: '3rem' }}>
+          <MediaSlot
+            caption={[project.title, project.year].filter(Boolean).join(', ')}
+            subcaption={project.category}
+            aspectRatio="16 / 7"
+            tone="forest"
+            badge={project.num}
           />
         </div>
 
-        <div
-          className="detail-reveal"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '2.5rem',
-            marginBottom: '3.5rem',
-          }}
-        >
+        <div className="detail-reveal detail-grid">
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
             <div>
-              <h2 className="panel-eyebrow">Overview</h2>
-              <p style={{ lineHeight: 1.75 }}>{project.summary}</p>
+              <h2 className="section-kicker">Overview</h2>
+              <p style={{ lineHeight: 1.75 }}>{project.description}</p>
             </div>
-            <div>
-              <h2 className="panel-eyebrow">Build Highlights</h2>
-              <ul style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                {project.highlights.map((item, idx) => (
-                  <li key={idx} style={{ paddingLeft: '1rem', position: 'relative' }}>
-                    <span aria-hidden="true" style={{ position: 'absolute', left: 0, color: 'var(--color-earth)' }}>
-                      •
-                    </span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {project.highlights?.length > 0 && (
+              <div>
+                <h2 className="section-kicker">Build Highlights</h2>
+                <ul style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  {project.highlights.map((item, i) => (
+                    <li key={i} className="detail-highlight-item" style={{ paddingLeft: '1rem', position: 'relative' }}>
+                      <span aria-hidden="true" style={{ position: 'absolute', left: 0, color: 'var(--color-earth)' }}>
+                        •
+                      </span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
-          <aside
-            style={{
-              padding: '2rem',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: 'var(--color-cloud)',
-              border: '1px solid rgba(138, 113, 88, 0.2)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1.5rem',
-              alignSelf: 'start',
-            }}
-          >
-            <div>
-              <h2 className="panel-eyebrow" style={{ marginBottom: '0.35rem' }}>
-                Role
-              </h2>
-              <p style={{ fontWeight: 600, color: 'var(--color-primary)' }}>{project.role}</p>
-            </div>
-            <div>
-              <h2 className="panel-eyebrow" style={{ marginBottom: '0.5rem' }}>
-                Tech Stack
-              </h2>
-              <div className="tech-pills" style={{ margin: 0 }}>
-                {project.tech.map((t) => (
-                  <span key={t} className="tech-pill">
-                    {t}
-                  </span>
-                ))}
+          <aside className="detail-aside">
+            {project.role && (
+              <div>
+                <h2 className="section-kicker" style={{ marginBottom: '0.35rem' }}>
+                  Role
+                </h2>
+                <p style={{ fontWeight: 600, color: 'var(--color-primary)' }}>{project.role}</p>
               </div>
-            </div>
+            )}
+
+            {project.tech?.length > 0 && (
+              <div>
+                <h2 className="section-kicker" style={{ marginBottom: '0.5rem' }}>
+                  Tech Stack
+                </h2>
+                <div className="detail-tech-pills">
+                  {project.tech.map((t) => (
+                    <span key={t} className="detail-tech-pill">
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {project.githubUrl && (
-                <a
-                  href={project.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-pill clickable"
-                  style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-cloud)' }}
-                >
-                  View Source on GitHub
-                </a>
-              )}
-              {project.liveUrl ? (
+              {project.liveUrl && (
                 <a
                   href={project.liveUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-pill clickable"
-                  style={{ border: '1px solid var(--color-primary)', color: 'var(--color-primary)' }}
+                  className="btn-solid"
+                  data-magnetic
                 >
-                  <ExternalLink size={15} aria-hidden="true" /> Live Demo
+                  <ExternalLink size={15} className="btn-arrow-icon" aria-hidden="true" />
+                  <RollingText>Live Site</RollingText>
                 </a>
-              ) : (
-                <p style={{ fontSize: 'var(--text-xs)', fontStyle: 'italic', opacity: 0.72 }}>
-                  Live deployment link will be added once published.
-                </p>
+              )}
+              {project.repoUrl && (
+                <a
+                  href={project.repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={project.liveUrl ? 'btn-outline' : 'btn-solid'}
+                  data-magnetic
+                >
+                  <RollingText>View Code on GitHub</RollingText>
+                  <ArrowUpRight size={15} className="btn-arrow-icon" aria-hidden="true" />
+                </a>
               )}
             </div>
           </aside>
         </div>
 
-        <nav
-          className="detail-reveal"
-          aria-label="Project navigation"
-          style={{
-            borderTop: '1px solid rgba(138, 113, 88, 0.25)',
-            paddingTop: '2rem',
-            display: 'flex',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '1rem',
-          }}
-        >
-          <Link to={`/projects/${prevProject.id}`} className="interactive-link clickable">
-            <ArrowLeft size={16} aria-hidden="true" />
+        <nav className="detail-reveal detail-pager" aria-label="Project navigation">
+          <TransitionLink to={`/projects/${prevProject.id}`} className="detail-pager-link">
+            <ArrowLeft size={16} className="btn-arrow-icon-left" aria-hidden="true" />
             <span>
-              <span style={{ display: 'block', fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
-                Previous
-              </span>
-              <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-lg)', fontWeight: 600 }}>
-                {prevProject.title}
+              <span className="detail-pager-dir">Previous</span>
+              <span className="detail-pager-name">
+                <RollingText>{prevProject.title}</RollingText>
               </span>
             </span>
-          </Link>
+          </TransitionLink>
 
-          <Link to={`/projects/${nextProject.id}`} className="interactive-link clickable" style={{ marginLeft: 'auto', textAlign: 'right' }}>
+          <TransitionLink
+            to={`/projects/${nextProject.id}`}
+            className="detail-pager-link"
+            style={{ marginLeft: 'auto', textAlign: 'right' }}
+          >
             <span>
-              <span style={{ display: 'block', fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
-                Next
-              </span>
-              <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-lg)', fontWeight: 600 }}>
-                {nextProject.title}
+              <span className="detail-pager-dir">Next</span>
+              <span className="detail-pager-name">
+                <RollingText>{nextProject.title}</RollingText>
               </span>
             </span>
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+            <ArrowRight size={16} className="btn-arrow-icon" aria-hidden="true" />
+          </TransitionLink>
         </nav>
       </main>
 

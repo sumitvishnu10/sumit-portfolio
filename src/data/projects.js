@@ -1,79 +1,114 @@
-import { PROJECT_LINKS } from '../config/links';
-
 export const PROJECTS = [
   {
-    id: 'figureverse',
+    id: 'yuva-b2b-supplies',
     num: '01',
-    title: 'FIGUREVERSE',
-    category: 'Full-Stack Web Application',
-    desc: 'Anime E-Commerce Platform',
+    title: 'YUVA B2B Supplies',
+    category: 'Freelance Client • B2B Website',
+    year: '2026',
     summary:
-      'An anime collectibles and merchandise e-commerce web application built on the MERN stack.',
-    role: 'Full-Stack Developer',
-    tech: ['React', 'Node', 'MongoDB'],
-    image: '/projects/figureverse.webp',
-    // TODO: Add verified architecture notes, screenshots, and live demo URL
+      'Company website presenting the supply categories and industries served by a Chennai-based B2B supplier.',
+    description:
+      'Company website built with React, Vite, GSAP, and ScrollTrigger animations alongside a PHP (PHPMailer) enquiry form configured for Hostinger hosting, presenting the supply categories and industries served by a Chennai-based B2B supplier.',
+    tech: ['React', 'Vite', 'GSAP', 'PHP'],
+    role: 'Freelance Full-Stack Developer',
     highlights: [
-      'Built with React for responsive storefront browsing and interactive product views.',
-      'Powered by Node.js and MongoDB for catalog data and backend application logic.',
+      'Built responsive React and Vite company views presenting commercial supply categories and industries served.',
+      'Implemented GSAP and ScrollTrigger scroll animations across showcase sections.',
+      'Added a PHP (PHPMailer) enquiry form configured for Hostinger production hosting.',
     ],
-    ...PROJECT_LINKS['figureverse'],
+    liveUrl: 'https://yuvab2bsupplies.com',
+    repoUrl: 'https://github.com/sumitvishnu10/yuva-b2b-supplies',
+    featured: true,
+    order: 1,
   },
   {
-    id: 'celebrate',
+    id: 'kevin-sports',
     num: '02',
-    title: 'CELEBRATE',
-    category: 'Client & Freelance Platform',
-    desc: 'Event Management Marketplace',
+    title: 'Kevin Sports',
+    category: 'Freelance Client • Retail Storefront',
+    year: '2026',
     summary:
-      'An event management marketplace crafted to connect clients and event services through a clean, modern web experience.',
-    role: 'Freelance / Full-Stack Developer',
-    tech: ['React', 'Express', 'Tailwind'],
-    image: '/projects/celebrate.webp',
-    // TODO: Add verified client scope notes, screenshots, and live demo URL
+      'Freelance storefront landing page combining a sports product showcase with turf sections.',
+    description:
+      'Freelance storefront landing page developed for Kevin Sports using React, Vite, Tailwind CSS, and GSAP, combining responsive sports product collections with turf sections.',
+    tech: ['React', 'Vite', 'Tailwind CSS', 'GSAP'],
+    role: 'Freelance Full-Stack Developer',
     highlights: [
-      'Delivered bespoke web project workflows tailored for event marketplace discovery.',
-      'Engineered with React, Express.js, and Tailwind CSS for fast, responsive interactions.',
+      'Built a responsive sports shop landing page with React, Vite, and Tailwind CSS.',
+      'Added GSAP animations across product collections and turf showcase sections.',
     ],
-    ...PROJECT_LINKS['celebrate'],
+    liveUrl: 'https://kevin-sports.vercel.app',
+    repoUrl: 'https://github.com/sumitvishnu10/kevin-sports',
+    featured: true,
+    order: 2,
   },
   {
     id: 'chitti-4-0',
     num: '03',
-    title: 'CHITTI 4.0',
-    category: 'Startup Hackathon • Full-Stack + IoT',
-    desc: 'Smart Agricultural Protection System',
+    title: 'CHITTI 4.0 (CropGuard IoT)',
+    category: 'Solar-Powered Crop Protection System',
+    year: '2026',
     summary:
-      'An advanced IoT-based agricultural protection system integrating ESP32 hardware components with a scalable MERN backend.',
-    role: 'Full-Stack + IoT Integration',
-    tech: ['React', 'Node.js', 'ESP32', 'MongoDB'],
-    image: '/projects/chitti.webp',
-    // TODO: Add verified hardware telemetry details, screenshots, and live demo URL
+      'Solar-powered IoT crop protection system with ESP32 MQTT telemetry, YOLOv8 + OpenCV detection, and a React dashboard.',
+    description:
+      'Solar-powered IoT crop protection system combining PIR, ultrasonic, and vibration sensors on ESP32 over MQTT with real-time 4-class YOLOv8 Nano and OpenCV detection streamed to a Node.js API and React monitoring dashboard with MongoDB storage.',
+    tech: ['ESP32', 'MQTT', 'YOLOv8', 'OpenCV', 'React', 'Node.js', 'MongoDB'],
+    role: 'Full-Stack & IoT Developer',
     highlights: [
-      'Integrated ESP32 hardware sensors and field devices with a Node.js and MongoDB backend.',
-      'Built a React dashboard to monitor system state and agricultural protection workflows.',
+      'Solar-powered IoT system with PIR, ultrasonic and vibration sensors on ESP32, communicating over MQTT.',
+      'Real-time detection of 4 classes (person, cow, dog, elephant) with YOLOv8 Nano and OpenCV at a 70% confidence threshold, sending results to a Node.js API.',
+      'React monitoring dashboard with MongoDB storage; presented at a hackathon as Team Spectaculors.',
     ],
-    ...PROJECT_LINKS['chitti-4-0'],
+    liveUrl: null,
+    repoUrl: 'https://github.com/sumitvishnu10/chitti_4.0',
+    featured: true,
+    order: 3,
   },
   {
-    id: 'kevin-sports',
+    id: 'figureverse',
     num: '04',
-    title: 'KEVIN SPORTS',
-    category: 'Web Experience',
-    desc: 'Premium Sports Landing Page',
+    title: 'FigureVerse',
+    category: 'MERN E-Commerce Platform',
+    year: '2026',
     summary:
-      'A high-craft sports brand landing experience backed by Next.js, Prisma, and PostgreSQL.',
-    role: 'Full-Stack Developer',
-    tech: ['Next.js', 'Prisma', 'PostgreSQL'],
-    image: '/projects/kevin-sports.webp',
-    // TODO: Add verified project case study notes, screenshots, and live demo URL
+      'Full-stack MERN e-commerce platform for anime collectibles with JWT auth, payments, and Cloudinary media.',
+    description:
+      'Full-stack e-commerce platform for anime collectibles built on MongoDB, Express.js, React, and Node.js with a responsive dark-themed interface, JWT authentication, Stripe/Razorpay payment integration, and Cloudinary image management.',
+    tech: ['MongoDB', 'Express.js', 'React', 'Node.js'],
+    role: 'Full-Stack MERN Developer',
     highlights: [
-      'Designed and built with Next.js for crisp visual presentation and modern routing.',
-      'Structured relational data modeling with Prisma ORM and PostgreSQL.',
+      'Full-stack e-commerce platform for anime collectibles with a responsive dark-themed interface.',
+      'JWT authentication, Stripe/Razorpay payment integration and Cloudinary image management.',
     ],
-    ...PROJECT_LINKS['kevin-sports'],
+    liveUrl: null,
+    repoUrl: 'https://github.com/sumitvishnu10/figureVerse',
+    featured: true,
+    order: 4,
+  },
+  {
+    id: 'sai-saran-sports',
+    num: '05',
+    title: 'Sai Saran Sports',
+    category: 'Freelance Client',
+    year: null, // TODO: [MISSING] Add project year if desired
+    summary:
+      'Vintage-themed website designed for Sai Saran Sports, Chennai, using React Bits WebGL components.',
+    description:
+      'Vintage-themed website designed for Sai Saran Sports, Chennai, pairing React with interactive React Bits WebGL visual components.',
+    tech: ['React', 'React Bits (WebGL)'],
+    role: 'Freelance Full-Stack Developer',
+    highlights: [
+      'Designed a vintage-themed client website for Sai Saran Sports, Chennai.',
+      'Built interactive sections using React and React Bits WebGL components.',
+    ],
+    liveUrl: null, // TODO: [MISSING] Add live URL if deployed
+    repoUrl: 'https://github.com/sumitvishnu10/sairaran_sports',
+    featured: true,
+    order: 5,
   },
 ];
+
+export const FEATURED_PROJECTS = PROJECTS.filter((p) => p.featured).sort((a, b) => a.order - b.order);
 
 export function getProjectById(id) {
   return PROJECTS.find((p) => p.id === id) || null;

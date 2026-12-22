@@ -1,0 +1,135 @@
+{
+  "lastSynced": "2026-12-20",
+  "username": "sumitvishnu10",
+  "repos": [
+    {
+      "name": "yuva-b2b-supplies",
+      "description": "YUVA B2B Supplies business website",
+      "language": "JavaScript",
+      "languages": [
+        "JavaScript",
+        "CSS",
+        "PHP",
+        "HTML"
+      ],
+      "stars": 0,
+      "url": "https://github.com/sumitvishnu10/yuva-b2b-supplies",
+      "homepage": "https://yuva-b2b-supplies.vercel.app",
+      "updated": "2026-10-05T08:57:49Z"
+    },
+    {
+      "name": "chitti_4.0",
+      "description": null,
+      "language": "JavaScript",
+      "languages": [
+        "JavaScript",
+        "Python",
+        "C++",
+        "CSS",
+        "HTML"
+      ],
+      "stars": 0,
+      "url": "https://github.com/sumitvishnu10/chitti_4.0",
+      "homepage": null,
+      "updated": "2026-07-21T08:09:23Z"
+    },
+    {
+      "name": "kevin-sports",
+      "description": null,
+      "language": "JavaScript",
+      "languages": [
+        "JavaScript",
+        "CSS",
+        "Python",
+        "HTML"
+      ],
+      "stars": 0,
+      "url": "https://github.com/sumitvishnu10/kevin-sports",
+      "homepage": "https://kevin-sports.vercel.app",
+      "updated": "2026-07-05T12:11:18Z"
+    },
+    {
+      "name": "to-do-list-",
+      "description": null,
+      "language": "JavaScript",
+      "languages": [
+        "JavaScript",
+        "CSS",
+        "HTML"
+      ],
+      "stars": 0,
+      "url": "https://github.com/sumitvishnu10/to-do-list-",
+      "homepage": "https://to-do-list-jade-nine-28.vercel.app",
+      "updated": "2026-06-26T15:04:51Z"
+    },
+    {
+      "name": "celebrate-website",
+      "description": "Official landing page for Celebrate - AI-powered event proposal marketplace and design collaboration platform.",
+      "language": "JavaScript",
+      "languages": [
+        "JavaScript",
+        "CSS",
+        "HTML"
+      ],
+      "stars": 0,
+      "url": "https://github.com/sumitvishnu10/celebrate-website",
+      "homepage": null,
+      "updated": "2026-06-24T07:05:24Z"
+    },
+    {
+      "name": "sumit-resume",
+      "description": null,
+      "language": "JavaScript",
+      "languages": [
+        "JavaScript",
+        "CSS",
+        "HTML"
+      ],
+      "stars": 1,
+      "url": "https://github.com/sumitvishnu10/sumit-resume",
+      "homepage": "https://sumit-resume-ten.vercel.app",
+      "updated": "2026-05-15T19:27:18Z"
+    },
+    {
+      "name": "cropguard-iot",
+      "description": "An IoT-enabled solar-powered wildlife intrusion detection and deterrent system using ESP32, PIR sensors, ultrasonic sensors, LEDs, vibration motors, and ESP32-CAM for smart crop protection.",
+      "language": "HTML",
+      "languages": [
+        "HTML"
+      ],
+      "stars": 0,
+      "url": "https://github.com/sumitvishnu10/cropguard-iot",
+      "homepage": null,
+      "updated": "2026-05-15T19:27:00Z"
+    },
+    {
+      "name": "expiry_tracker",
+      "description": null,
+      "language": "HTML",
+      "languages": [
+        "HTML",
+        "JavaScript",
+        "CSS"
+      ],
+      "stars": 0,
+      "url": "https://github.com/sumitvishnu10/expiry_tracker",
+      "homepage": null,
+      "updated": "2026-05-15T18:29:56Z"
+    },
+    {
+      "name": "study_progress_tracker",
+      "description": null,
+      "language": "HTML",
+      "languages": [
+        "HTML",
+        "CSS",
+        "Java",
+        "JavaScript"
+      ],
+      "stars": 0,
+      "url": "https://github.com/sumitvishnu10/study_progress_tracker",
+      "homepage": null,
+      "updated": "2026-05-15T18:24:40Z"
+    }
+  ]
+}

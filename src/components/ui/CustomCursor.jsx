@@ -1,98 +1,120 @@
-import { useEffect, useState, useRef } from 'react';
-import { gsap, useGSAP, MOTION } from '../../config/motion';
+import { useRef, useState } from 'react';
+import { gsap, useGSAP, MOTION, isFxForced } from '../../config/motion';
 
+/**
+ * Fine-pointer dot + ring follower cursor:
+ * - "View" on project/work cards
+ * - "Drag" on draggable marquee rows
+ * - "Open" on links/buttons
+ * - Shrinks on copyable text elements
+ * - Hides over inputs
+ */
 export default function CustomCursor() {
-  const [hasMouse, setHasMouse] = useState(
-    () => window.matchMedia(MOTION.queries.finePointer).matches
-  );
-
-  const containerRef = useRef(null);
-  const mainCursorRef = useRef(null);
-  const trailCursorRef = useRef(null);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia(MOTION.queries.finePointer);
-    const handleMediaChange = (e) => setHasMouse(e.matches);
-    mediaQuery.addEventListener('change', handleMediaChange);
-    return () => mediaQuery.removeEventListener('change', handleMediaChange);
-  }, []);
+  const cursorRef = useRef(null);
+  const dotRef = useRef(null);
+  const ringRef = useRef(null);
+  const [label, setLabel] = useState('');
+  const [mode, setMode] = useState('default'); // default | badge | text | hidden
 
   useGSAP(
     () => {
-      if (!hasMouse || !mainCursorRef.current || !trailCursorRef.current) return;
-
+      if (!MOTION.toggles.cursorFollower) return;
+      const desktopQuery = isFxForced() ? '(min-width: 1024px)' : MOTION.queries.desktop;
       const mm = gsap.matchMedia();
-      mm.add(`${MOTION.queries.finePointer} and ${MOTION.queries.allowMotion}`, () => {
-        gsap.set([mainCursorRef.current, trailCursorRef.current], { x: -100, y: -100 });
 
-        const xTo = gsap.quickTo(mainCursorRef.current, 'x', { duration: 0.05, ease: MOTION.ease.out });
-        const yTo = gsap.quickTo(mainCursorRef.current, 'y', { duration: 0.05, ease: MOTION.ease.out });
-        const xToTrail = gsap.quickTo(trailCursorRef.current, 'x', { duration: 0.2, ease: MOTION.ease.out });
-        const yToTrail = gsap.quickTo(trailCursorRef.current, 'y', { duration: 0.2, ease: MOTION.ease.out });
+      mm.add(desktopQuery, () => {
+        const dot = dotRef.current;
+        const ring = ringRef.current;
+        if (!dot || !ring) return;
 
-        const onMouseMove = (e) => {
-          xTo(e.clientX);
-          yTo(e.clientY);
-          xToTrail(e.clientX);
-          yToTrail(e.clientY);
+        gsap.set([dot, ring], { xPercent: -50, yPercent: -50, opacity: 0 });
+
+        const dotX = gsap.quickTo(dot, 'x', { duration: 0.1, ease: 'power3.out' });
+        const dotY = gsap.quickTo(dot, 'y', { duration: 0.1, ease: 'power3.out' });
+        const ringX = gsap.quickTo(ring, 'x', { duration: 0.3, ease: 'power3.out' });
+        const ringY = gsap.quickTo(ring, 'y', { duration: 0.3, ease: 'power3.out' });
+
+        let visible = false;
+        let rafPending = false;
+        let lastTarget = null;
+        let currentKey = 'default|';
+
+        const resolveState = (el) => {
+          if (!el) return { nextMode: 'default', nextLabel: '' };
+          if (el.closest('input, textarea, select, [contenteditable="true"], .hero-stage')) {
+            return { nextMode: 'hidden', nextLabel: '' };
+          }
+          if (el.closest('.hof-card, .gh-card, .split-block-card')) {
+            return { nextMode: 'badge', nextLabel: 'View' };
+          }
+          if (el.closest('.hof-track-viewport')) {
+            return { nextMode: 'badge', nextLabel: 'Scroll' };
+          }
+          if (el.closest('.marquee-viewport')) {
+            return { nextMode: 'badge', nextLabel: 'Drag' };
+          }
+          if (el.closest('a, button, [role="tab"]')) {
+            return { nextMode: 'badge', nextLabel: 'Open' };
+          }
+          if (el.closest('p, blockquote, h1, h2, h3')) {
+            return { nextMode: 'text', nextLabel: '' };
+          }
+          return { nextMode: 'default', nextLabel: '' };
         };
 
-        const onMouseDown = () => {
-          gsap.to(trailCursorRef.current, {
-            scale: 0.85,
-            duration: 0.15,
-            ease: MOTION.ease.out,
-            yoyo: true,
-            repeat: 1,
-            overwrite: 'auto',
-          });
-        };
+        const onPointerMove = (e) => {
+          if (!visible) {
+            visible = true;
+            gsap.to([dot, ring], { opacity: 1, duration: 0.25, overwrite: 'auto' });
+          }
 
-        const getInteractiveTarget = (element) =>
-          element?.closest('a, button, input, textarea, [role="button"], .clickable, .cursor-pointer, .project-card');
+          dotX(e.clientX);
+          dotY(e.clientY);
+          ringX(e.clientX);
+          ringY(e.clientY);
+          lastTarget = e.target;
 
-        const onMouseOver = (e) => {
-          if (getInteractiveTarget(e.target)) {
-            trailCursorRef.current?.classList.add('is-pointer');
-            mainCursorRef.current?.classList.add('is-pointer');
+          if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(() => {
+              rafPending = false;
+              const { nextMode, nextLabel } = resolveState(lastTarget);
+              const key = `${nextMode}|${nextLabel}`;
+              if (key !== currentKey) {
+                currentKey = key;
+                setMode(nextMode);
+                setLabel(nextLabel);
+              }
+            });
           }
         };
 
-        const onMouseOut = (e) => {
-          const target = getInteractiveTarget(e.target);
-          const relatedTarget = getInteractiveTarget(e.relatedTarget);
-          if (target && target !== relatedTarget) {
-            trailCursorRef.current?.classList.remove('is-pointer');
-            mainCursorRef.current?.classList.remove('is-pointer');
-          }
+        const onPointerLeave = () => {
+          visible = false;
+          gsap.to([dot, ring], { opacity: 0, duration: 0.2, overwrite: 'auto' });
         };
 
-        window.addEventListener('mousemove', onMouseMove);
-        window.addEventListener('mousedown', onMouseDown);
-        document.body.addEventListener('mouseover', onMouseOver);
-        document.body.addEventListener('mouseout', onMouseOut);
+        window.addEventListener('pointermove', onPointerMove, { passive: true });
+        document.addEventListener('pointerleave', onPointerLeave);
 
         return () => {
-          window.removeEventListener('mousemove', onMouseMove);
-          window.removeEventListener('mousedown', onMouseDown);
-          document.body.removeEventListener('mouseover', onMouseOver);
-          document.body.removeEventListener('mouseout', onMouseOut);
+          window.removeEventListener('pointermove', onPointerMove);
+          document.removeEventListener('pointerleave', onPointerLeave);
         };
       });
     },
-    { scope: containerRef, dependencies: [hasMouse] }
+    { scope: cursorRef }
   );
 
-  if (!hasMouse) return null;
-
   return (
-    <div ref={containerRef}>
-      <div ref={trailCursorRef} aria-hidden="true" className="custom-cursor cursor-ring-container">
-        <div className="cursor-ring-element"></div>
+    <div ref={cursorRef} className="custom-cursor-layer" aria-hidden="true">
+      <div ref={ringRef} className={`cursor-ring cursor-ring--${mode}`}>
+        {label && <span className="cursor-ring-label">{label}</span>}
       </div>
-      <div ref={mainCursorRef} aria-hidden="true" className="custom-cursor cursor-dot-container">
-        <div className="cursor-dot-element"></div>
-      </div>
+      <div
+        ref={dotRef}
+        className={`cursor-dot ${mode === 'hidden' || mode === 'badge' ? 'is-muted' : ''}`}
+      />
     </div>
   );
 }
