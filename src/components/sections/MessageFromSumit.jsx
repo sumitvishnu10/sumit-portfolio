@@ -26,7 +26,13 @@ function renderHighlightedSummary(summary) {
   );
 }
 
+const STATEMENT_BAND_TOP =
+  'BUILT AT HOME — SHIPPED TO REAL CLIENTS — MAKE IT FAST, MAKE IT BEAUTIFUL, MAKE IT WORK — ';
+const STATEMENT_BAND_BOTTOM =
+  'MAKE IT FAST, MAKE IT BEAUTIFUL, MAKE IT WORK — BUILT AT HOME — SHIPPED TO REAL CLIENTS — ';
+
 const ROW_ONE_CARDS = FEATURED_PROJECTS.slice(0, 4).map((p, idx) => ({
+  id: p.id,
   caption: [p.title, p.year].filter(Boolean).join(', '),
   subcaption: p.category,
   aspectRatio: '4 / 5',
@@ -60,8 +66,21 @@ export default function MessageFromSumit() {
 
   return (
     <div ref={wrapRef} className="mfs-group">
-      {/* Panel 1: Statement + 4 Scrubbed Captioned Project Cards with 0.6x Parallax Numbers */}
-      <Panel id="about" className="mfs-section mfs-intro-panel">
+      {/* Panel 1: Pinned Statement + Opposing Velocity Marquees + Scrubbed Dark->Grey->Light + Signature Wipe */}
+      <Panel
+        id="about"
+        data-theme="dark"
+        data-theme-scrub="true"
+        className="mfs-section mfs-intro-panel"
+      >
+        <div className="mfs-band-wrap mfs-band-wrap--top" aria-hidden="true">
+          <div className="mfs-band-track mfs-band-track--left" data-velocity>
+            <span>{STATEMENT_BAND_TOP}</span>
+            <span>{STATEMENT_BAND_TOP}</span>
+            <span>{STATEMENT_BAND_TOP}</span>
+          </div>
+        </div>
+
         <div className="section-container mfs-intro-inner">
           <div className="mfs-intro-head">
             <p className="section-kicker">Message from Sumit</p>
@@ -70,8 +89,28 @@ export default function MessageFromSumit() {
               <span className="accent-word">beautiful</span> web products and shipping them to{' '}
               <span className="accent-word">real clients</span>.
             </h2>
+            <div className="mfs-statement-sig">
+              <Signature
+                size="5rem"
+                color="var(--accent)"
+                animateOn="none"
+              />
+            </div>
           </div>
+        </div>
 
+        <div className="mfs-band-wrap mfs-band-wrap--bottom" aria-hidden="true">
+          <div className="mfs-band-track mfs-band-track--right" data-velocity>
+            <span>{STATEMENT_BAND_BOTTOM}</span>
+            <span>{STATEMENT_BAND_BOTTOM}</span>
+            <span>{STATEMENT_BAND_BOTTOM}</span>
+          </div>
+        </div>
+      </Panel>
+
+      {/* Panel 2: Quote & Bio + Scattered Captioned Project/Experience Cards */}
+      <Panel id="about-story" data-theme="light" className="mfs-section mfs-story-panel">
+        <div className="section-container mfs-story-block">
           <div className="mfs-row-one-grid">
             {ROW_ONE_CARDS.map((card, i) => (
               <div key={i} className="mfs-row-one-card">
@@ -85,12 +124,6 @@ export default function MessageFromSumit() {
               </div>
             ))}
           </div>
-        </div>
-      </Panel>
-
-      {/* Panel 2: Pull-Quote + Signature + Summary Lines + Horizontal Scrub Experience/Cert Row */}
-      <Panel id="about-story" className="mfs-section mfs-story-panel">
-        <div className="section-container mfs-story-block">
           <div className="mfs-quote-block">
             <blockquote className="mfs-pullquote">
               &ldquo;Somewhere between writing code and building products, I found that I enjoy

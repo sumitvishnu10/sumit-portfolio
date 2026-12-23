@@ -3,14 +3,18 @@ import {
   useGSAP,
   SplitText,
   MOTION,
+  THEME_TOKENS,
   getQuery,
 } from '../../config/motion';
 
 /**
- * Message From Sumit (Panel 1):
- * - Statement words scrub opacity 0.15 -> 1; accent words draw underlines as they light up.
- * - Four project cards rise with scrub (y 120 -> 0, rotate +/-4deg -> 0, stagger 0.1).
- * - Giant 01-04 numbers parallax at 0.6x speed.
+ * Step 2 — Message / Statement section:
+ * - Pinned for ~1.6 viewports on both desktop and mobile (disabled only under reduced motion).
+ * - Statement split into words: scrubbed opacity 0.18 -> 1 word-by-word; accent words
+ *   (fast, beautiful, real clients) shift var(--muted) -> var(--accent) + underline scaleX 0->1.
+ * - Scrubbed background & text color dark -> grey -> light while pinned.
+ * - Two giant opposite-direction marquee bands driven by scrub + scroll velocity.
+ * - Signature SVG clip-path wipe inset(0 100% 0 0) -> inset(0) mid-pin, then exit fade up.
  */
 export function useMessageScroll(wrapRef) {
   useGSAP(
@@ -29,10 +33,10 @@ export function useMessageScroll(wrapRef) {
         },
         (ctx) => {
           const { desktop, reduced } = ctx.conditions;
-          const mcfg = MOTION.message;
+          const scfg = MOTION.statement;
 
           if (reduced) {
-            gsap.from('.mfs-statement, .mfs-row-one-card', {
+            gsap.from('.mfs-statement, .mfs-statement-sig', {
               opacity: 0,
               duration: MOTION.duration.reducedFade,
               ease: MOTION.ease.gentle,
@@ -42,102 +46,161 @@ export function useMessageScroll(wrapRef) {
             return undefined;
           }
 
-          const splitStatement = new SplitText('.mfs-statement', { type: 'words' });
+          const statementEl = introPanel.querySelector('.mfs-statement');
+          const innerEl = introPanel.querySelector('.mfs-intro-inner');
+          const topBand = introPanel.querySelector('.mfs-band-track--left');
+          const bottomBand = introPanel.querySelector('.mfs-band-track--right');
+          const sigEl = introPanel.querySelector('.mfs-statement-sig');
           const accentWords = Array.from(introPanel.querySelectorAll('.accent-word'));
-          gsap.set(accentWords, { '--underline-scale': 0 });
 
-          let underlinesDrawn = false;
-          const wordsTween = gsap.fromTo(
-            splitStatement.words,
-            { opacity: mcfg.statementOpacityFrom },
-            {
-              opacity: 1,
-              stagger: 0.04,
-              ease: MOTION.ease.scrub,
-              scrollTrigger: {
-                trigger: '.mfs-statement',
-                start: 'top 84%',
-                end: 'top 38%',
-                scrub: true,
-                onUpdate: (self) => {
-                  if (self.progress >= 0.48 && !underlinesDrawn) {
-                    underlinesDrawn = true;
-                    gsap.to(accentWords, {
-                      '--underline-scale': 1,
-                      duration: 0.55,
-                      stagger: 0.08,
-                      ease: MOTION.ease.expo,
-                      overwrite: 'auto',
-                    });
-                  } else if (self.progress < 0.35 && underlinesDrawn) {
-                    underlinesDrawn = false;
-                    gsap.to(accentWords, {
-                      '--underline-scale': 0,
-                      duration: 0.25,
-                      ease: MOTION.ease.out,
-                      overwrite: 'auto',
-                    });
-                  }
-                },
-              },
-            }
-          );
+          const splitStatement = statementEl
+            ? new SplitText(statementEl, { type: 'words' })
+            : null;
+          const words = splitStatement?.words || [];
 
-          const cards = Array.from(introPanel.querySelectorAll('.mfs-row-one-card'));
-          const cardGrid = introPanel.querySelector('.mfs-row-one-grid');
-          const numbers = Array.from(introPanel.querySelectorAll('.mfs-row-one-card .media-slot-watermark'));
+          gsap.set(words, { opacity: scfg.wordOpacityFrom });
+          gsap.set(accentWords, {
+            '--underline-scale': 0,
+            color: THEME_TOKENS.dark['--muted'],
+          });
+          if (sigEl) {
+            gsap.set(sigEl, { clipPath: 'inset(0% 100% 0% 0%)', opacity: 1 });
+          }
 
-          let cardsTween = null;
-          let numTween = null;
+          const pinTl = gsap.timeline({
+            scrollTrigger: {
+              id: 'about-statement-pin',
+              trigger: introPanel,
+              start: 'top top',
+              end: () => `+=${Math.round((window.innerHeight || 720) * scfg.pinViewportMult)}`,
+              pin: true,
+              pinSpacing: true,
+              scrub: 0.55,
+              anticipatePin: 1,
+              invalidateOnRefresh: true,
+            },
+          });
 
-          if (cards.length && cardGrid) {
-            cardsTween = gsap.fromTo(
-              cards,
+          // Word-by-word opacity reveal (0 -> 0.65)
+          if (words.length) {
+            pinTl.to(
+              words,
               {
-                y: desktop ? mcfg.cardScrubY : 48,
-                rotation: (idx) => (desktop ? (idx % 2 === 0 ? -mcfg.cardScrubRotate : mcfg.cardScrubRotate) : 0),
-                opacity: 0.2,
-              },
-              {
-                y: 0,
-                rotation: 0,
                 opacity: 1,
-                stagger: mcfg.cardScrubStagger,
-                ease: MOTION.ease.scrub,
-                scrollTrigger: {
-                  trigger: cardGrid,
-                  start: 'top 92%',
-                  end: 'top 46%',
-                  scrub: true,
-                },
-              }
+                stagger: { amount: 0.55, from: 'start' },
+                duration: 0.14,
+                ease: 'none',
+              },
+              0.04
             );
           }
 
-          if (desktop && numbers.length && cardGrid) {
-            numTween = gsap.fromTo(
-              numbers,
-              { yPercent: -mcfg.numberParallaxYPercent },
+          // Accent words color shift (--muted -> --accent) + left-to-right underline draw
+          accentWords.forEach((word, idx) => {
+            const at = 0.22 + idx * 0.16;
+            pinTl.to(
+              word,
               {
-                yPercent: mcfg.numberParallaxYPercent,
-                ease: MOTION.ease.scrub,
-                scrollTrigger: {
-                  trigger: cardGrid,
-                  start: 'top bottom',
-                  end: 'bottom top',
-                  scrub: true,
-                },
-              }
+                color: THEME_TOKENS.dark['--accent'],
+                '--underline-scale': 1,
+                duration: 0.16,
+                ease: 'power2.out',
+              },
+              at
+            );
+          });
+
+          // Signature SVG wipe while statement is pinned
+          if (sigEl) {
+            pinTl.fromTo(
+              sigEl,
+              { clipPath: 'inset(0% 100% 0% 0%)' },
+              { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.26, ease: 'power2.inOut' },
+              0.38
+            );
+          }
+
+          // Scrub theme colors: dark (#0E0F0C) -> grey (#2E322B) -> light (#F2F3EB)
+          pinTl
+            .fromTo(
+              introPanel,
+              {
+                backgroundColor: THEME_TOKENS.dark['--bg'],
+                color: THEME_TOKENS.dark['--fg'],
+              },
+              {
+                backgroundColor: '#2E322B',
+                color: '#F6F6F0',
+                duration: 0.44,
+                ease: 'none',
+              },
+              0.1
+            )
+            .to(
+              introPanel,
+              {
+                backgroundColor: THEME_TOKENS.light['--bg'],
+                color: THEME_TOKENS.light['--fg'],
+                duration: 0.34,
+                ease: 'none',
+              },
+              0.56
+            );
+
+          // Sync CSS variables on body seamlessly as statement shifts from dark -> light
+          pinTl.to(
+            document.body,
+            {
+              '--bg': THEME_TOKENS.light['--bg'],
+              '--fg': THEME_TOKENS.light['--fg'],
+              '--muted': THEME_TOKENS.light['--muted'],
+              '--border-subtle': THEME_TOKENS.light['--border-subtle'],
+              duration: 0.34,
+              ease: 'none',
+            },
+            0.56
+          );
+
+          // Two giant opposite-direction marquee bands scrubbed through pin
+          if (topBand) {
+            pinTl.fromTo(
+              topBand,
+              { xPercent: 0 },
+              { xPercent: desktop ? -24 : -14, duration: 1, ease: 'none' },
+              0
+            );
+          }
+          if (bottomBand) {
+            pinTl.fromTo(
+              bottomBand,
+              { xPercent: desktop ? -24 : -14 },
+              { xPercent: 0, duration: 1, ease: 'none' },
+              0
+            );
+          }
+
+          // Statement translates up and fades as the next block arrives
+          if (innerEl) {
+            pinTl.to(
+              innerEl,
+              {
+                yPercent: scfg.exitYPercent,
+                opacity: 0,
+                duration: 0.22,
+                ease: 'power2.in',
+              },
+              0.78
             );
           }
 
           return () => {
-            wordsTween.kill();
-            cardsTween?.kill();
-            numTween?.kill();
-            splitStatement.revert();
-            gsap.set(cards, { clearProps: 'transform,opacity' });
-            gsap.set(numbers, { clearProps: 'transform' });
+            pinTl.scrollTrigger?.kill();
+            pinTl.kill();
+            splitStatement?.revert();
+            gsap.set(
+              [introPanel, innerEl, topBand, bottomBand, sigEl, ...accentWords].filter(Boolean),
+              { clearProps: 'all' }
+            );
           };
         }
       );
