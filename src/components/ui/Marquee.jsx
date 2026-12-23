@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { gsap, useGSAP, ScrollTrigger, Draggable, MOTION, getQuery } from '../../config/motion';
+import { gsap, useGSAP, ScrollTrigger, Draggable, MOTION, getQuery, getLenisInstance } from '../../config/motion';
 
 export default function Marquee({
   items,
@@ -45,6 +45,12 @@ export default function Marquee({
         const tick = () => {
           if (isDragging) return;
           const dt = gsap.ticker.deltaRatio() / 60;
+          const lenis = getLenisInstance();
+          if (lenis && Math.abs(lenis.velocity) > 0.25 && !isHovered) {
+            const boost = gsap.utils.clamp(-3.2, 3.2, lenis.velocity * 0.22);
+            const scrollDir = lenis.velocity >= 0 ? 1 : -1;
+            scaleTo(direction * scrollDir + boost * direction);
+          }
           offset += speed * speedState.timeScale * dt;
           gsap.set(track, { x: wrapX(offset) });
         };

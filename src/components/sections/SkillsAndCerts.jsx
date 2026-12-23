@@ -36,6 +36,7 @@ export default function SkillsAndCerts() {
     <section
       ref={sectionRef}
       id="skills"
+      data-theme="grey"
       className="sc-section panel"
       data-skill-count={RENDERED_COUNT === ALL_SKILLS.length ? RENDERED_COUNT : ALL_SKILLS.length}
     >

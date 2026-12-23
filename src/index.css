@@ -2720,12 +2720,15 @@ div[id='certifications'] {
 }
 
 /* =========================================
-   8. SKILLS (LIGHT TOPO) + CERTIFICATIONS (DARK)
+   8. SKILLS (GREY THEME) + CERTIFICATIONS
    ========================================= */
 .sc-skills-band {
+  background-color: var(--bg, #E6E8E1);
+  color: var(--fg, #0E0F0C);
   padding: clamp(5rem, 10vh, 8rem) 0 clamp(3rem, 6vh, 4.5rem);
   overflow: hidden;
   border-top: 2px solid var(--color-dark);
+  transition: background-color 0.35s ease;
 }
 
 .sc-top {
