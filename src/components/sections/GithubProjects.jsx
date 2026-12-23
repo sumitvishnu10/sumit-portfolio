@@ -40,6 +40,7 @@ export default function GithubProjects() {
     <section
       ref={sectionRef}
       id="opensource"
+      data-theme="light"
       className="gh-section panel topo-bg"
       aria-labelledby="opensource-heading"
     >

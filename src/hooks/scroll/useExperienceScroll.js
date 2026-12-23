@@ -93,7 +93,7 @@ export function useExperienceScroll(sectionRef, collageSpecs = []) {
 
             if (desktop) {
               gsap.to(item.querySelector('.fb-collage-parallax'), {
-                y: idx % 2 === 0 ? -12 : 12,
+                y: idx % 2 === 0 ? -8 : 8,
                 duration: spec?.floatDur || 3.8,
                 repeat: -1,
                 yoyo: true,

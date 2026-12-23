@@ -10,11 +10,11 @@ import { useExperienceScroll } from '../../hooks/scroll/useExperienceScroll';
 import RollingText from '../ui/RollingText';
 
 const COLLAGE_LAYOUT = [
-  { aspectRatio: '4 / 5', tone: 'meadow', flyX: -80, flyY: -40, rot: -4, floatDur: 3.4 },
-  { aspectRatio: '1 / 1', tone: 'lime', flyX: 80, flyY: -60, rot: 3.5, floatDur: 4.1 },
-  { aspectRatio: '4 / 5', tone: 'sunset', flyX: -70, flyY: 55, rot: -4.5, floatDur: 3.8 },
-  { aspectRatio: '3 / 4', tone: 'twilight', flyX: 80, flyY: 45, rot: 4, floatDur: 4.5 },
-  { aspectRatio: '1 / 1', tone: 'forest', flyX: 0, flyY: 80, rot: -2.5, floatDur: 3.6 },
+  { aspectRatio: '4 / 5', tone: 'meadow', flyX: -72, flyY: -36, rot: -4, floatDur: 3.3 },
+  { aspectRatio: '1 / 1', tone: 'lime', flyX: 72, flyY: -48, rot: 3.5, floatDur: 4.2 },
+  { aspectRatio: '4 / 5', tone: 'sunset', flyX: -64, flyY: 48, rot: -4.5, floatDur: 3.7 },
+  { aspectRatio: '3 / 4', tone: 'twilight', flyX: 72, flyY: 40, rot: 4, floatDur: 4.7 },
+  { aspectRatio: '1 / 1', tone: 'forest', flyX: 0, flyY: 68, rot: -2.5, floatDur: 3.9 },
 ];
 
 const COLLAGE_SLOTS = FEATURED_PROJECTS.slice(0, 5).map((project, index) => {
@@ -36,11 +36,10 @@ export default function FeatureBanner() {
   useExperienceScroll(sectionRef, COLLAGE_SLOTS);
 
   return (
-    <section ref={sectionRef} id="experience" className="fb-section panel">
-      <div className="dark-grid-bg" aria-hidden="true" />
+    <section ref={sectionRef} id="experience" data-theme="light" className="fb-section panel topo-bg">
       <div className="section-container fb-layout">
         <div className="fb-copy">
-          <p className="section-kicker" style={{ color: 'var(--color-accent)' }}>
+          <p className="section-kicker" style={{ color: 'var(--color-secondary)' }}>
             Experience &amp; Freelance Work
           </p>
           <h2 className="fb-heading">Experience &amp; Client Delivery.</h2>
