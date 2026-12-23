@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { gsap, useGSAP, ScrollTrigger, Draggable, MOTION } from '../../config/motion';
+import { gsap, useGSAP, ScrollTrigger, Draggable, MOTION, getQuery } from '../../config/motion';
 
 export default function Marquee({
   items,
@@ -21,7 +21,7 @@ export default function Marquee({
 
       const mm = gsap.matchMedia();
 
-      mm.add(MOTION.queries.allowMotion, () => {
+      mm.add(getQuery('allowMotion'), () => {
         let singleWidth = track.scrollWidth / 3;
         if (!singleWidth || singleWidth <= 0) singleWidth = 600;
         let wrapX = gsap.utils.wrap(-singleWidth, 0);

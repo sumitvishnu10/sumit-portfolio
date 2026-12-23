@@ -4,8 +4,15 @@ import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { SOCIAL_LINKS } from '../../config/links';
 import { PROFILE } from '../../data/profile';
 import { gsap, useGSAP, ScrollTrigger, SplitText, MOTION, scrollToTarget, getLenisInstance } from '../../config/motion';
-import { goToPanel, subscribeHeaderHeroDark, subscribeHeroActive } from '../../config/heroSnap';
+import {
+  goToPanel,
+  subscribeHeaderHeroDark,
+  subscribeHeroActive,
+  subscribeActivePanelId,
+  setMenuSnapPaused,
+} from '../../config/heroSnap';
 import { useMagnetic } from '../../hooks/useMagnetic';
+import { useHeaderScroll } from '../../hooks/scroll/useHeaderScroll';
 import { useRouteTransition } from '../../context/uiContexts';
 import RollingText from '../ui/RollingText';
 
@@ -23,8 +30,10 @@ export default function Navbar({ preloaderDone = true }) {
   const [scrolled, setScrolled] = useState(false);
   const [heroDark, setHeroDark] = useState(false);
   const [hoveredMenuIdx, setHoveredMenuIdx] = useState(null);
+  const [activePanel, setActivePanel] = useState('home');
 
   useEffect(() => subscribeHeaderHeroDark(setHeroDark), []);
+  useEffect(() => subscribeActivePanelId(setActivePanel), []);
   useEffect(() => {
     const syncScrolled = () => {
       const isPast = window.scrollY > MOTION.distances.headerHideThreshold;
@@ -45,103 +54,41 @@ export default function Navbar({ preloaderDone = true }) {
   const overlayRef = useRef(null);
   const menuBtnRef = useRef(null);
   const hasPlayedIntroRef = useRef(false);
+  const savedScrollYRef = useRef(0);
+  const skipRestoreScrollRef = useRef(false);
   const location = useLocation();
   const { navigateWithTransition } = useRouteTransition();
 
   useMagnetic(rootRef, '[data-magnetic]', [overlayMounted]);
 
-  // Initial header entrance after preloader clears
-  useGSAP(
-    () => {
-      if (!preloaderDone || hasPlayedIntroRef.current || !headerRef.current) return;
-      hasPlayedIntroRef.current = true;
+  useHeaderScroll({
+    rootRef,
+    headerRef,
+    hasPlayedIntroRef,
+    preloaderDone,
+    menuOpen,
+    onScrolledChange: (isPast) => setScrolled((prev) => (prev === isPast ? prev : isPast)),
+  });
 
-      const mm = gsap.matchMedia();
-      mm.add(MOTION.queries.allowMotion, () => {
-        gsap
-          .timeline()
-          .from(headerRef.current, {
-            yPercent: -105,
-            duration: MOTION.duration.base,
-            ease: MOTION.ease.expo,
-            clearProps: 'transform',
-          })
-          .from(
-            headerRef.current.querySelectorAll('.header-stagger'),
-            {
-              opacity: 0,
-              y: -12,
-              duration: 0.65,
-              stagger: 0.08,
-              ease: MOTION.ease.out,
-              clearProps: 'transform,opacity',
-            },
-            '-=0.45'
-          );
-      });
-    },
-    { scope: rootRef, dependencies: [preloaderDone] }
-  );
-
-  // Hide header on scroll down, reveal on scroll up, blur background after 40px
-  useGSAP(
-    () => {
-      const header = headerRef.current;
-      if (!header) return;
-
-      let hidden = false;
-      const reduced = window.matchMedia(MOTION.queries.reduced);
-
-      const trig = ScrollTrigger.create({
-        start: 0,
-        end: 'max',
-        onUpdate: (self) => {
-          const y = window.scrollY;
-          const isPast = y > MOTION.distances.headerHideThreshold;
-          setScrolled((prev) => (prev === isPast ? prev : isPast));
-
-          if (reduced.matches || menuOpen) {
-            if (hidden) {
-              hidden = false;
-              gsap.set(header, { yPercent: 0 });
-            }
-            return;
-          }
-
-          if (!isPast || header.contains(document.activeElement)) {
-            if (hidden) {
-              hidden = false;
-              gsap.to(header, { yPercent: 0, duration: MOTION.duration.fast, ease: MOTION.ease.out, overwrite: 'auto' });
-            }
-            return;
-          }
-
-          if (self.direction === 1 && !hidden) {
-            hidden = true;
-            gsap.to(header, { yPercent: -105, duration: MOTION.duration.fast, ease: MOTION.ease.out, overwrite: 'auto' });
-          } else if (self.direction === -1 && hidden) {
-            hidden = false;
-            gsap.to(header, { yPercent: 0, duration: MOTION.duration.fast, ease: MOTION.ease.out, overwrite: 'auto' });
-          }
-        },
-      });
-
-      return () => {
-        trig.kill();
-        gsap.set(header, { clearProps: 'transform' });
-      };
-    },
-    { scope: rootRef, dependencies: [menuOpen, location.pathname] }
-  );
-
-  // Body scroll & Lenis pause lock + Escape handler (only touch scroll lock while menu is open)
+  // Pause snapping & Lenis cleanly while menu overlay is open; restore scroll position on close
   useEffect(() => {
     if (!menuOpen) return undefined;
+    const savedY = savedScrollYRef.current;
+    setMenuSnapPaused(true);
     document.body.style.overflow = 'hidden';
     getLenisInstance()?.stop();
     return () => {
       document.body.style.overflow = '';
       getLenisInstance()?.start();
+      if (!skipRestoreScrollRef.current) {
+        window.scrollTo(0, savedY);
+        getLenisInstance()?.scrollTo(savedY, { immediate: true });
+      }
+      skipRestoreScrollRef.current = false;
+      requestAnimationFrame(() => {
+        setMenuSnapPaused(false);
+        ScrollTrigger.update();
+      });
     };
   }, [menuOpen]);
 
@@ -249,20 +196,25 @@ export default function Navbar({ preloaderDone = true }) {
   );
 
   const openMenu = () => {
+    savedScrollYRef.current = window.scrollY;
+    skipRestoreScrollRef.current = false;
     setOverlayMounted(true);
     setMenuOpen(true);
   };
 
-  const closeMenu = () => setMenuOpen(false);
+  const closeMenu = () => {
+    setMenuOpen(false);
+  };
 
   const handleLinkClick = (e, id) => {
     e.preventDefault();
+    skipRestoreScrollRef.current = true;
     closeMenu();
 
     if (location.pathname === '/') {
       setTimeout(() => {
         if (!goToPanel(id, 0)) scrollToTarget(id, 0);
-      }, 120);
+      }, 140);
     } else {
       navigateWithTransition('/', { state: { scrollTo: id } });
     }
@@ -270,6 +222,7 @@ export default function Navbar({ preloaderDone = true }) {
 
   const handleBrandClick = (e) => {
     e.preventDefault();
+    skipRestoreScrollRef.current = true;
     closeMenu();
     if (location.pathname === '/') {
       if (!goToPanel('home', 0)) scrollToTarget(0);
@@ -295,7 +248,7 @@ export default function Navbar({ preloaderDone = true }) {
             aria-label="Sumit Vishnu Home"
             data-magnetic
           >
-            SV
+            Sumit.
           </a>
 
           <div className="header-actions">
@@ -343,7 +296,7 @@ export default function Navbar({ preloaderDone = true }) {
         >
           <div className="menu-overlay-top">
             <span className="header-monogram" style={{ color: 'var(--color-accent)' }}>
-              SV
+              Sumit.
             </span>
             <button
               type="button"
@@ -361,6 +314,15 @@ export default function Navbar({ preloaderDone = true }) {
             <ul className="menu-overlay-links">
               {OVERLAY_LINKS.map((item, idx) => {
                 const isDimmed = hoveredMenuIdx !== null && hoveredMenuIdx !== idx;
+                const mappedActive =
+                  activePanel === 'about-story'
+                    ? 'about'
+                    : activePanel === 'split-titles' || activePanel === 'opensource'
+                      ? 'projects'
+                      : activePanel === 'skills' || activePanel === 'certifications' || activePanel === 'nyxora'
+                        ? 'experience'
+                        : activePanel;
+                const isActive = location.pathname === '/' && mappedActive === item.id;
                 return (
                   <li key={item.id}>
                     <a
@@ -370,7 +332,8 @@ export default function Navbar({ preloaderDone = true }) {
                       onMouseLeave={() => setHoveredMenuIdx(null)}
                       onFocus={() => setHoveredMenuIdx(idx)}
                       onBlur={() => setHoveredMenuIdx(null)}
-                      className={`menu-overlay-link ${isDimmed ? 'is-dimmed' : ''}`}
+                      aria-current={isActive ? 'location' : undefined}
+                      className={`menu-overlay-link ${isActive ? 'is-active' : ''} ${isDimmed ? 'is-dimmed' : ''}`}
                     >
                       <span className="menu-overlay-num">0{idx + 1}</span>
                       <span className="menu-overlay-label">{item.label}</span>

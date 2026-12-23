@@ -8,6 +8,7 @@ import { useSplitText } from '../../hooks/useSplitText';
 import { useReveal } from '../../hooks/useReveal';
 import { useTilt } from '../../hooks/useTilt';
 import { useMagnetic } from '../../hooks/useMagnetic';
+import { useSelectedWorkScroll } from '../../hooks/scroll/useSelectedWorkScroll';
 import RollingText from '../ui/RollingText';
 
 const FEATURED_REPO_URLS = new Set(PROJECTS.map((p) => p.repoUrl));
@@ -30,7 +31,7 @@ export default function GithubProjects() {
     .slice(0, 12);
 
   useSplitText(sectionRef, '#opensource-heading', { start: 'top 85%' });
-  useReveal(sectionRef, '.gh-card', { start: 'top 85%' });
+  useSelectedWorkScroll(sectionRef);
   useReveal(sectionRef, '.gh-stat-num', { type: 'counter', start: 'top 88%' });
   useTilt(sectionRef, '.gh-card', { maxTilt: 4 });
   useMagnetic(sectionRef, '[data-magnetic]');
@@ -39,7 +40,7 @@ export default function GithubProjects() {
     <section
       ref={sectionRef}
       id="opensource"
-      className="gh-section topo-bg"
+      className="gh-section panel topo-bg"
       aria-labelledby="opensource-heading"
     >
       <div className="section-container">

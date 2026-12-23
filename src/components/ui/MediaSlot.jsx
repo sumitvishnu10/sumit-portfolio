@@ -57,7 +57,13 @@ export default function MediaSlot({
   };
 
   const theme = tones[tone] || tones.forest;
-  const monogram = badge || (caption ? caption.slice(0, 2).toUpperCase() : 'SV');
+  const watermarkText =
+    badge && badge.length <= 3
+      ? badge
+      : (caption || 'SV')
+          .replace(/[^A-Za-z0-9]/g, '')
+          .slice(0, 2)
+          .toUpperCase() || 'SV';
 
   return (
     <figure className={`media-slot ${className}`.trim()} style={style}>
@@ -85,7 +91,7 @@ export default function MediaSlot({
               aria-hidden="true"
               style={{ color: theme.watermark }}
             >
-              {monogram}
+              {watermarkText}
             </span>
           </>
         )}

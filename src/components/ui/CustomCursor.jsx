@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { gsap, useGSAP, MOTION, isFxForced } from '../../config/motion';
+import { gsap, useGSAP, MOTION, getQuery } from '../../config/motion';
 
 /**
  * Fine-pointer dot + ring follower cursor:
@@ -19,10 +19,9 @@ export default function CustomCursor() {
   useGSAP(
     () => {
       if (!MOTION.toggles.cursorFollower) return;
-      const desktopQuery = isFxForced() ? '(min-width: 1024px)' : MOTION.queries.desktop;
       const mm = gsap.matchMedia();
 
-      mm.add(desktopQuery, () => {
+      mm.add(getQuery('desktop'), () => {
         const dot = dotRef.current;
         const ring = ringRef.current;
         if (!dot || !ring) return;
@@ -41,7 +40,7 @@ export default function CustomCursor() {
 
         const resolveState = (el) => {
           if (!el) return { nextMode: 'default', nextLabel: '' };
-          if (el.closest('input, textarea, select, [contenteditable="true"], .hero-stage')) {
+          if (el.closest('input, textarea, select, [contenteditable="true"], .menu-overlay, .hero-stage')) {
             return { nextMode: 'hidden', nextLabel: '' };
           }
           if (el.closest('.hof-card, .gh-card, .split-block-card')) {

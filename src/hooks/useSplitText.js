@@ -1,4 +1,4 @@
-import { gsap, useGSAP, SplitText, MOTION } from '../config/motion';
+import { gsap, useGSAP, SplitText, MOTION, getQuery } from '../config/motion';
 
 /**
  * Masked SplitText line reveal triggered once on scroll (or immediately on subpages).
@@ -23,7 +23,7 @@ export function useSplitText(
 
       const mm = gsap.matchMedia();
 
-      mm.add(MOTION.queries.allowMotion, () => {
+      mm.add(getQuery('allowMotion'), () => {
         const split = new SplitText(targets, {
           type: 'lines',
           mask: 'lines',
@@ -52,10 +52,10 @@ export function useSplitText(
         return () => split.revert();
       });
 
-      mm.add(MOTION.queries.reduced, () => {
+      mm.add(getQuery('reduced'), () => {
         const animConfig = {
           opacity: 0,
-          duration: MOTION.duration.fast,
+          duration: MOTION.duration.reducedFade,
           ease: MOTION.ease.gentle,
           clearProps: 'opacity',
         };

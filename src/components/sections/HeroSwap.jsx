@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  gsap,
-  useGSAP,
-  MOTION,
-  shouldReduceMotion,
-} from '../../config/motion';
+import { gsap, useGSAP, MOTION, shouldReduceMotion } from '../../config/motion';
 import { subscribeHeroSwapPaused } from '../../config/heroSnap';
 
 const ASPECT = 1402 / 1122;
@@ -22,10 +17,10 @@ void main() {
 const FRAG_SRC = `
 precision highp float;
 
-uniform sampler2D uA;
-uniform sampler2D uB;
-uniform float uMode;      // 0 = face, 1 = wrap, 2 = mask hold, 3 = smoke
-uniform float uP;
+uniform sampler2D uA;      // Original portrait (premultiplied RGBA)
+uniform sampler2D uB;      // Moon Knight aligned (premultiplied RGBA)
+uniform float uP;          // Continuous morph progress: 0.0 = portrait -> 1.0 = Moon Knight
+uniform float uStyleMix;   // 0.0 = wrap style (enter), 1.0 = smoke dissolve style (leave) — smoothly blended!
 uniform float uSeed;
 uniform float uTime;
 uniform float uAspect;
@@ -68,133 +63,178 @@ float fbm(vec2 p) {
 float eyeGlowMask(vec2 uv) {
   vec2 dL = (uv - uEyeL) * vec2(uAspect, 1.6);
   vec2 dR = (uv - uEyeR) * vec2(uAspect, 1.6);
-  float gL = smoothstep(0.065, 0.008, length(dL));
-  float gR = smoothstep(0.065, 0.008, length(dR));
+  float gL = smoothstep(0.075, 0.008, length(dL));
+  float gR = smoothstep(0.075, 0.008, length(dR));
   return clamp(gL + gR, 0.0, 1.0);
+}
+
+vec2 getEyePinnedUvB(vec2 uv, float pScale) {
+  vec2 eyePivot = (uEyeL + uEyeR) * 0.5;
+  float s = mix(1.032, 1.045, smoothstep(0.0, 1.0, pScale));
+  return clamp((uv - eyePivot) / s + eyePivot, 0.0, 1.0);
+}
+
+// Stage 1: Realistic curved 3D bandage wrap + seamless upward armor & cowl sweep
+vec4 evaluateWrap(vec2 uv, float p, vec4 texA) {
+  vec2 pCenter = (uv - vec2(0.5, 0.68)) * vec2(uAspect, 1.0);
+  float stripMix = 0.0;
+  float stripShadow = 0.0;
+  float tipGlow = 0.0;
+
+  float angA = radians(-24.0);
+  float angB = radians(18.0);
+
+  for (int k = 0; k < 9; k++) {
+    float fk = float(k);
+    float ang = mod(fk, 2.0) < 0.5 ? angA : angB;
+    float c = cos(ang);
+    float s = sin(ang);
+    vec2 r = vec2(c * pCenter.x - s * pCenter.y, s * pCenter.x + c * pCenter.y);
+
+    // Bend strips gently around cylindrical chest & shoulder curvature
+    float bodyCurve = -0.055 * (r.x * r.x);
+    float delay = (fk / 9.0) * 0.09 + hash1(fk * 17.3 + uSeed * 43.1) * 0.07;
+    float local = smoothstep(delay, delay + 0.28, p);
+    float frontX = mix(-0.46, 0.50, local);
+
+    float yCenter = mix(-0.20, 0.22, fk / 8.0) + (hash1(fk * 9.1 + uSeed * 19.0) - 0.5) * 0.036;
+    float rag = (vnoise(vec2(r.x * 12.0, r.y * 22.0 + fk * 3.7 + uSeed * 11.0)) - 0.5) * 0.026;
+
+    float halfW = 0.050;
+    float bandDist = abs(r.y + bodyCurve - yCenter) + rag * 0.55;
+    float insideY = 1.0 - smoothstep(halfW - 0.022, halfW + 0.022, bandDist);
+    float shadowY = (1.0 - smoothstep(halfW, halfW + 0.036, bandDist)) * (1.0 - insideY);
+
+    float tipDelta = (frontX + rag) - r.x;
+    float insideX = smoothstep(-0.030, 0.030, tipDelta);
+    float sMask = insideX * insideY;
+    stripMix = max(stripMix, sMask);
+    stripShadow = max(stripShadow, shadowY * insideX);
+
+    float tipBand = smoothstep(0.0, 0.012, tipDelta) * (1.0 - smoothstep(0.030, 0.052, tipDelta));
+    float weave = 0.55 + 0.45 * sin(r.y * 210.0 + r.x * 32.0);
+    tipGlow = max(tipGlow, tipBand * insideY * weave * step(0.02, local) * step(local, 0.98));
+  }
+
+  float chestBounds = smoothstep(0.54, 0.65, uv.y);
+  float torsoSil = clamp(texA.a + smoothstep(0.22, 0.62, p), 0.0, 1.0);
+  stripMix *= chestBounds * torsoSil;
+  stripShadow *= chestBounds * texA.a;
+
+  // 2. Torso armor fills smoothly from sternum upward
+  float torsoP = smoothstep(0.18, 0.66, p);
+  float torsoThresh = mix(1.06, 0.42, torsoP);
+  float fbTorso = (fbm(uv * 5.8 + uSeed * 5.3) - 0.5) * 0.14;
+  float torsoMask = smoothstep(torsoThresh - 0.14, torsoThresh + 0.14, uv.y + fbTorso);
+
+  // 3. Jaw wrap -> visor -> cowl sweep smoothly upward without double-exposure ghosting
+  float headP = smoothstep(0.36, 0.96, p);
+  float flutter = (vnoise(uv * 8.5 + vec2(0.0, -p * 4.0) + uSeed * 3.1) - 0.5) * 0.010 * (1.0 - headP);
+  vec2 uvPinned = getEyePinnedUvB(uv, p);
+  vec2 uvB = clamp(uvPinned + vec2(0.0, flutter), 0.0, 1.0);
+  vec4 texB = texture2D(uB, uvB);
+
+  float headNoise = (fbm(uv * 6.0 + uSeed * 9.7) - 0.5) * 0.14;
+  float headThresh = mix(0.62, -0.14, headP);
+  float headZone = 1.0 - smoothstep(0.50, 0.65, uv.y);
+  float headMask = headZone * smoothstep(headThresh - 0.14, headThresh + 0.14, uv.y + headNoise);
+
+  // Dissolve outer temple hair cleanly before hood closes
+  float templeClip =
+    smoothstep(0.36, 0.74, p) *
+    smoothstep(0.11, 0.17, abs(uv.x - 0.5)) *
+    (1.0 - smoothstep(0.32, 0.44, uv.y));
+  vec4 cleanTexA = texA * (1.0 - templeClip);
+  // Subtle bandage shadow darkened onto t-shirt under winding strips
+  cleanTexA.rgb *= (1.0 - stripShadow * 0.34 * (1.0 - torsoMask));
+
+  float finalSettle = smoothstep(0.86, 1.0, p);
+  float m = clamp(max(max(max(stripMix, torsoMask), headMask), finalSettle), 0.0, 1.0);
+
+  vec4 col = mix(cleanTexA, texB, m);
+  col.rgb += vec3(0.20, 0.19, 0.18) * tipGlow * texB.a * (1.0 - torsoMask);
+
+  // Soft silver rim light along active hood/armor wrap boundary
+  float rimSeam = clamp(m * (1.0 - m) * 4.0, 0.0, 1.0) * (1.0 - finalSettle);
+  float rimMist = smoothstep(0.28, 0.78, fbm(uv * 10.0 - vec2(0.0, uTime * 0.7)));
+  vec3 silverRim = vec3(0.78, 0.79, 0.76);
+  col.rgb = mix(col.rgb, silverRim * col.a, rimSeam * rimMist * 0.34);
+
+  // Eyes ignite gently as mask closes
+  float eyeFlash = smoothstep(0.78, 0.90, p) * (1.0 - smoothstep(0.94, 1.0, p));
+  col.rgb += vec3(eyeFlash * 0.38) * eyeGlowMask(uvPinned) * col.a;
+
+  return col;
+}
+
+// Stage 2: Volumetric curl-smoke top-down dissolve (zero lingering outer halo)
+vec4 evaluateSmoke(vec2 uv, float p, vec4 texA) {
+  float dissolve = 1.0 - p; // 0.0 at Moon Knight -> 1.0 at portrait
+  float nCurl = fbm(uv * vec2(3.1, 4.1) + vec2(0.0, -uTime * 0.55) + uSeed * 7.0);
+  float nDetail = fbm(uv * vec2(8.0, 9.0) + vec2(uTime * 0.2, -uTime * 1.15) + uSeed * 4.2);
+
+  vec2 uvPinned = getEyePinnedUvB(uv, p);
+  vec2 uvSmoke = clamp(uvPinned + vec2((nDetail - 0.5) * 0.028, nDetail * 0.052), 0.0, 1.0);
+  vec4 texB = texture2D(uB, uvPinned);
+  vec4 texBSmoke = texture2D(uB, uvSmoke);
+
+  // Outer hood/cape borders beyond Sumit's silhouette vaporize slightly first so no ghost hangs behind hair
+  float outerHalo = max(0.0, texBSmoke.a - texA.a);
+  float d = nCurl * 0.60 + (1.0 - uv.y) * 0.40 - outerHalo * 0.20;
+  float thresh = mix(0.98, -0.14, dissolve);
+  float edgeWidth = 0.21;
+
+  float maskKeep = 1.0 - smoothstep(thresh - edgeWidth * 0.55, thresh + edgeWidth * 0.55, d);
+
+  float bandDist = abs(d - thresh);
+  float inBand = 1.0 - smoothstep(0.0, edgeWidth * 1.55, bandDist);
+  float chestBoost = smoothstep(0.42, 0.90, uv.y) * 0.36;
+  float fadeEnd = 1.0 - smoothstep(0.72, 1.0, dissolve);
+  float smokeDensity = clamp(inBand * (0.56 + 0.44 * smoothstep(0.20, 0.76, nDetail) + chestBoost) * fadeEnd, 0.0, 0.92);
+
+  // Outer temple curls fade naturally alongside local smoke mask
+  float hairSuppress = (1.0 - maskKeep) * smoothstep(0.0, 0.48, p) * smoothstep(0.11, 0.17, abs(uv.x - 0.5)) * (1.0 - smoothstep(0.32, 0.44, uv.y));
+  vec4 cleanTexA = texA * (1.0 - hairSuppress);
+
+  vec4 maskSample = mix(texB, texBSmoke, clamp(inBand * 0.85, 0.0, 1.0));
+  vec4 baseCol = mix(cleanTexA, maskSample, maskKeep);
+
+  // Two-tone sunlit silver + charcoal volumetric curl smoke
+  float figAlpha = max(cleanTexA.a, texBSmoke.a);
+  vec3 smokeDark = vec3(0.50, 0.51, 0.49);
+  vec3 smokeLight = vec3(0.84, 0.85, 0.82);
+  vec3 smokeColRGB = mix(smokeDark, smokeLight, smoothstep(0.28, 0.72, nDetail));
+  float sAlpha = 0.65 * figAlpha;
+  vec4 smokeCol = vec4(smokeColRGB * sAlpha, sAlpha);
+  vec4 overCol = smokeCol + baseCol * (1.0 - sAlpha);
+
+  return mix(baseCol, overCol, smokeDensity);
 }
 
 void main() {
   vec4 texA = texture2D(uA, vUv);
 
-  // Mode 0: Portrait hold
-  if (uMode < 0.5) {
+  // Clean resting original portrait
+  if (uP <= 0.001) {
     gl_FragColor = texA;
     return;
   }
 
-  // Mode 2: Mask hold + slow eye glow pulse (+8%)
-  if (uMode > 1.5 && uMode < 2.5) {
-    vec4 texB = texture2D(uB, vUv);
-    float eg = eyeGlowMask(vUv) * uEyePulse * 0.08;
+  // Sharp held Moon Knight (+1.05x eye-pinned scale + living eye glow pulse)
+  if (uP >= 0.999) {
+    vec2 uvFull = getEyePinnedUvB(vUv, 1.0);
+    vec4 texB = texture2D(uB, uvFull);
+    float eg = eyeGlowMask(uvFull) * uEyePulse * 0.085;
     texB.rgb += vec3(eg) * texB.a;
     gl_FragColor = texB;
     return;
   }
 
-  // Mode 1: WRAP (bandage strips -> torso fill -> hood & mask)
-  if (uMode > 0.5 && uMode < 1.5) {
-    vec2 p = (vUv - vec2(0.5, 0.62)) * vec2(uAspect, 1.0);
-    float stripMix = 0.0;
-    float tipGlow = 0.0;
+  // Seamless cross-blend between Wrap style and Smoke dissolve style prevents any mid-flight pop
+  vec4 wrapCol = uStyleMix < 0.999 ? evaluateWrap(vUv, uP, texA) : vec4(0.0);
+  vec4 smokeCol = uStyleMix > 0.001 ? evaluateSmoke(vUv, uP, texA) : vec4(0.0);
+  vec4 outCol = mix(wrapCol, smokeCol, smoothstep(0.0, 1.0, uStyleMix));
 
-    float angA = radians(-24.0);
-    float angB = radians(18.0);
-
-    for (int k = 0; k < 9; k++) {
-      float fk = float(k);
-      float isAlt = mod(fk, 2.0);
-      float ang = isAlt < 0.5 ? angA : angB;
-      float c = cos(ang);
-      float s = sin(ang);
-      vec2 r = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-
-      float delay = (fk / 9.0) * 0.14 + hash1(fk * 17.3 + uSeed * 43.1) * 0.10;
-      float local = smoothstep(delay, delay + 0.32, uP);
-      float frontX = mix(-0.44, 0.48, local);
-
-      float yCenter = mix(-0.22, 0.24, fk / 8.0) + (hash1(fk * 9.1 + uSeed * 19.0) - 0.5) * 0.04;
-      float rag = (vnoise(vec2(r.x * 14.0, r.y * 28.0 + fk * 3.7 + uSeed * 11.0)) - 0.5) * 0.03;
-
-      float halfW = 0.048;
-      float bandDist = abs(r.y - yCenter) + rag * 0.65;
-      float insideY = 1.0 - smoothstep(halfW - 0.009, halfW + 0.009, bandDist);
-
-      float tipDelta = (frontX + rag) - r.x;
-      float insideX = smoothstep(-0.014, 0.014, tipDelta);
-      float sMask = insideX * insideY;
-      stripMix = max(stripMix, sMask);
-
-      float tipBand = smoothstep(0.0, 0.006, tipDelta) * (1.0 - smoothstep(0.024, 0.034, tipDelta));
-      float weave = 0.55 + 0.45 * sin(r.y * 260.0 + r.x * 40.0);
-      tipGlow = max(tipGlow, tipBand * insideY * weave * step(0.02, local) * step(local, 0.98));
-    }
-
-    // 2. Torso fill from bottom upward (0.30 to 0.75 of uP)
-    float torsoP = smoothstep(0.30, 0.75, uP);
-    float torsoThresh = mix(1.06, 0.44, torsoP);
-    float fbTorso = (fbm(vUv * 6.2 + uSeed * 5.3) - 0.5) * 0.14;
-    float torsoMask = smoothstep(torsoThresh - 0.075, torsoThresh + 0.075, vUv.y + fbTorso);
-
-    // 3. Hood & mask dissolve above uv.y 0.55 with upward cloth flutter (0.55 to 1.0 of uP)
-    float headP = smoothstep(0.55, 1.0, uP);
-    float flutter = (vnoise(vUv * 9.5 + vec2(0.0, -uP * 5.0) + uSeed * 3.1) - 0.5) * 0.015 * (1.0 - headP);
-    vec2 uvB = clamp(vUv + vec2(0.0, flutter), 0.0, 1.0);
-    vec4 texB = texture2D(uB, uvB);
-
-    vec2 headDelta = (vUv - vec2(0.5, 0.39)) * vec2(uAspect, 1.15);
-    float headDist = length(headDelta);
-    float headNoise = fbm(vUv * 7.2 + uSeed * 9.7) * 0.24;
-    float headField = (1.0 - headDist * 0.85) + (0.55 - vUv.y) * 0.22 - headNoise;
-    float headCut = mix(1.08, -0.18, headP);
-    float headZone = 1.0 - smoothstep(0.49, 0.62, vUv.y);
-    float headMask = headZone * smoothstep(headCut - 0.10, headCut + 0.10, headField);
-
-    // Ensure full coverage at uP = 1.0
-    float finalSettle = smoothstep(0.94, 1.0, uP);
-    float m = clamp(max(max(max(stripMix, torsoMask), headMask), finalSettle), 0.0, 1.0);
-
-    vec4 col = mix(texA, texB, m);
-    col.rgb += vec3(0.24, 0.23, 0.21) * tipGlow * texB.a * (1.0 - torsoMask);
-
-    // Eyes flash brighter in final 10%, then settle
-    float eyeFlash = smoothstep(0.86, 0.94, uP) * (1.0 - smoothstep(0.95, 1.0, uP));
-    col.rgb += vec3(eyeFlash * 0.48) * eyeGlowMask(vUv) * texB.a;
-
-    gl_FragColor = col;
-    return;
-  }
-
-  // Mode 3: SMOKE (mask dissolves into smoke from top downward, revealing portrait)
-  float d = fbm(vUv * vec2(3.2, 4.2) + vec2(0.0, -uTime * 0.6) + uSeed * 7.0) * 0.65 + (1.0 - vUv.y) * 0.35;
-  float thresh = mix(0.90, -0.06, uP);
-  float edgeWidth = 0.12;
-
-  // Mask stays where d < thresh; portrait shows where d >= thresh
-  float maskKeep = 1.0 - smoothstep(thresh - edgeWidth * 0.5, thresh + edgeWidth * 0.5, d);
-
-  // Smoke band within 0.12 of threshold, rising upward by noise * 0.05
-  float smokeNoise = fbm(vUv * 8.5 + vec2(0.0, -uTime * 1.15) + uSeed * 4.2);
-  vec2 uvSmoke = clamp(vUv + vec2((smokeNoise - 0.5) * 0.025, smokeNoise * 0.05), 0.0, 1.0);
-  vec4 texB = texture2D(uB, vUv);
-  vec4 texBSmoke = texture2D(uB, uvSmoke);
-
-  float bandDist = abs(d - thresh);
-  float inBand = 1.0 - smoothstep(0.0, edgeWidth * 1.45, bandDist);
-  float smokePuff = smoothstep(0.24, 0.72, smokeNoise);
-  float chestBoost = smoothstep(0.42, 0.90, vUv.y) * 0.35;
-  float fadeEnd = 1.0 - smoothstep(0.84, 1.0, uP);
-  float smokeDensity = clamp(inBand * (0.58 + 0.42 * smokePuff + chestBoost) * fadeEnd, 0.0, 0.9);
-
-  vec4 maskSample = mix(texB, texBSmoke, clamp(inBand * 0.85, 0.0, 1.0));
-  vec4 baseCol = mix(texA, maskSample, maskKeep);
-
-  float figAlpha = max(texA.a, texBSmoke.a);
-  vec3 smokeGrey = vec3(0.66, 0.66, 0.64);
-  float sAlpha = 0.55 * figAlpha;
-  vec4 smokeCol = vec4(smokeGrey * sAlpha, sAlpha);
-  vec4 overCol = smokeCol + baseCol * (1.0 - sAlpha);
-
-  vec4 outCol = mix(baseCol, overCol, smokeDensity);
   gl_FragColor = outCol;
 }
 `;
@@ -216,7 +256,15 @@ function loadHeroImage(webpUrl, pngFallback) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
+    img.decoding = 'async';
+    img.onload = async () => {
+      try {
+        if (typeof img.decode === 'function') await img.decode();
+      } catch {
+        // decode fallback
+      }
+      resolve(img);
+    };
     img.onerror = () => {
       if (img.src.endsWith('.png')) {
         reject(new Error(`Failed to load ${webpUrl} and ${pngFallback}`));
@@ -228,108 +276,200 @@ function loadHeroImage(webpUrl, pngFallback) {
   });
 }
 
-function drawClothRibbons(ctx, w, h, ribbons, nowSec) {
+// High-FPS GPU-friendly atmospheric overlay (no expensive ctx.filter blur stutter on mobile)
+function drawClothAndSmoke(ctx, w, h, ribbons, puffs, particles, nowSec) {
   ctx.clearRect(0, 0, w, h);
-  if (!ribbons.length) return;
+  if (!w || !h) return false;
+  let anyActive = false;
 
-  ctx.save();
-  ctx.filter = `blur(${MOTION.heroSwap.ribbonBlurPx}px)`;
-
-  for (let r = 0; r < ribbons.length; r++) {
-    const rb = ribbons[r];
-    const age = nowSec - rb.startTime;
-    if (age < 0 || age > rb.duration) continue;
-
-    const p = age / rb.duration;
-    const alpha = Math.sin(Math.min(1, p * 2.8) * (Math.PI * 0.5)) * (1 - Math.pow(p, 1.75));
-    if (alpha <= 0.01) continue;
-
-    const startX = (rb.baseX + rb.driftX * p * 0.35) * w;
-    const startY = (rb.baseY + rb.driftY * p * 0.35) * h;
-    const endX = startX + rb.dirX * rb.spreadX * Math.pow(p, 0.78);
-    const endY = startY - rb.len * (0.35 + 0.65 * p);
-    const ctrlX = startX + rb.dirX * rb.curveAmp * (0.35 + p * 0.95);
-    const ctrlY = startY - rb.len * 0.45;
-
-    const steps = 20;
-    const leftPts = [];
-    const rightPts = [];
-    const spinePts = [];
-
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      const omt = 1 - t;
-      const bx = omt * omt * startX + 2 * omt * t * ctrlX + t * t * endX;
-      const by = omt * omt * startY + 2 * omt * t * ctrlY + t * t * endY;
-
-      const tx = 2 * omt * (ctrlX - startX) + 2 * t * (endX - ctrlX);
-      const ty = 2 * omt * (ctrlY - startY) + 2 * t * (endY - ctrlY);
-      const len = Math.hypot(tx, ty) || 1;
-      const nx = -ty / len;
-      const ny = tx / len;
-
-      const wave = Math.sin(t * 5.0 + rb.phase + p * 4.5) * (24 * Math.sin(t * Math.PI * 0.9));
-      const cx = bx + nx * wave;
-      const cy = by + ny * wave;
-
-      const taper = Math.sin(Math.min(1, t * 2.5) * (Math.PI * 0.5)) * Math.pow(1 - t, 1.15);
-      const halfWidth = rb.baseWidth * 0.54 * taper;
-      spinePts.push([cx, cy]);
-      leftPts.push([cx + nx * halfWidth, cy + ny * halfWidth]);
-      rightPts.push([cx - nx * halfWidth, cy - ny * halfWidth]);
+  // 1. Multi-layered soft volumetric smoke plumes
+  if (puffs.length) {
+    ctx.save();
+    for (const pf of puffs) {
+      const t = (nowSec - pf.startTime) / pf.duration;
+      if (t < 0 || t > 1) continue;
+      anyActive = true;
+      const ease = 1 - Math.pow(1 - t, 2);
+      const wobble = Math.sin(t * Math.PI * 2 + pf.phase) * 0.015;
+      const cx = (pf.x + pf.vx * ease + wobble) * w;
+      const cy = (pf.y + pf.vy * ease) * h;
+      const r = pf.radius * (0.65 + ease * 0.95);
+      const alpha = Math.sin(t * Math.PI) * pf.alpha;
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      grad.addColorStop(0, `rgba(130, 132, 126, ${(alpha * 0.85).toFixed(3)})`);
+      grad.addColorStop(0.45, `rgba(154, 156, 150, ${(alpha * 0.45).toFixed(3)})`);
+      grad.addColorStop(0.78, `rgba(168, 170, 164, ${(alpha * 0.14).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(168, 170, 164, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
     }
-
-    const grad = ctx.createLinearGradient(startX, startY, endX, endY);
-    grad.addColorStop(0, `rgba(148, 148, 143, ${(0.72 * alpha).toFixed(3)})`);
-    grad.addColorStop(0.5, `rgba(136, 137, 132, ${(0.82 * alpha).toFixed(3)})`);
-    grad.addColorStop(1, 'rgba(155, 155, 150, 0)');
-
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(leftPts[0][0], leftPts[0][1]);
-    for (let s = 1; s <= steps; s++) ctx.lineTo(leftPts[s][0], leftPts[s][1]);
-    for (let s = steps; s >= 0; s--) ctx.lineTo(rightPts[s][0], rightPts[s][1]);
-    ctx.closePath();
-    ctx.fill();
-
-    // Subtle light cloth ridge down the center of the ribbon
-    ctx.strokeStyle = `rgba(220, 220, 214, ${(0.4 * alpha).toFixed(3)})`;
-    ctx.lineWidth = Math.max(1.5, rb.baseWidth * 0.08);
-    ctx.beginPath();
-    ctx.moveTo(spinePts[0][0], spinePts[0][1]);
-    for (let s = 1; s <= steps; s++) ctx.lineTo(spinePts[s][0], spinePts[s][1]);
-    ctx.stroke();
+    ctx.restore();
   }
 
-  ctx.restore();
+  // 2. Subtle illuminated ash / linen micro-particles drifting upward
+  if (particles.length) {
+    ctx.save();
+    for (const pt of particles) {
+      const t = (nowSec - pt.startTime) / pt.duration;
+      if (t < 0 || t > 1) continue;
+      anyActive = true;
+      const px = (pt.x + pt.vx * t + Math.sin(t * Math.PI * 2 + pt.phase) * 0.016) * w;
+      const py = (pt.y + pt.vy * t) * h;
+      const a = Math.sin(t * Math.PI) * pt.alpha;
+      ctx.fillStyle = `rgba(222, 224, 218, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 3. Soft feathered curling cloth ribbons (double-pass soft glow + core spine, crisp 60fps everywhere)
+  if (ribbons.length) {
+    ctx.save();
+
+    for (const rb of ribbons) {
+      const t = (nowSec - rb.startTime) / rb.duration;
+      if (t < 0 || t > 1) continue;
+      anyActive = true;
+
+      const alpha = (1 - Math.pow(t, 1.35)) * 0.86;
+      if (alpha <= 0.01) continue;
+
+      const easeT = 1 - Math.pow(1 - t, 2.2);
+      const sx = (rb.baseX + rb.driftX * easeT) * w;
+      const sy = (rb.baseY + rb.driftY * easeT) * h;
+      const cx = sx + rb.dirX * rb.curveAmp * (0.6 + 0.5 * easeT);
+      const cy = sy - rb.len * 0.45;
+      const ex = sx + rb.dirX * rb.spreadX * easeT + Math.sin(rb.phase + t * 5.0) * 28;
+      const ey = sy - rb.len * (0.55 + 0.45 * easeT);
+
+      const steps = 16;
+      const outerL = [];
+      const outerR = [];
+      const coreL = [];
+      const coreR = [];
+      const spinePts = [];
+
+      for (let s = 0; s <= steps; s++) {
+        const u = s / steps;
+        const inv = 1 - u;
+        const px =
+          inv * inv * sx +
+          2 * inv * u * cx +
+          u * u * ex +
+          Math.sin(u * Math.PI * 2.2 + rb.phase + t * 4.5) * 14 * u;
+        const py = inv * inv * sy + 2 * inv * u * cy + u * u * ey;
+
+        const dux = 2 * inv * (cx - sx) + 2 * u * (ex - cx);
+        const duy = 2 * inv * (cy - sy) + 2 * u * (ey - cy);
+        const len = Math.hypot(dux, duy) || 1;
+        const nx = -duy / len;
+        const ny = dux / len;
+
+        const halfCore = rb.baseWidth * 0.42 * (1 - u * 0.92) * (0.85 + 0.25 * Math.sin(u * Math.PI));
+        const halfOuter = halfCore * 1.45;
+        outerL.push([px + nx * halfOuter, py + ny * halfOuter]);
+        outerR.push([px - nx * halfOuter, py - ny * halfOuter]);
+        coreL.push([px + nx * halfCore, py + ny * halfCore]);
+        coreR.push([px - nx * halfCore, py - ny * halfCore]);
+        spinePts.push([px, py]);
+      }
+
+      // Feathered smoky aura
+      const gradAura = ctx.createLinearGradient(sx, sy, ex, ey);
+      gradAura.addColorStop(0, `rgba(140, 142, 136, ${(0.36 * alpha).toFixed(3)})`);
+      gradAura.addColorStop(0.6, `rgba(160, 162, 156, ${(0.2 * alpha).toFixed(3)})`);
+      gradAura.addColorStop(1, 'rgba(160, 162, 156, 0)');
+      ctx.fillStyle = gradAura;
+      ctx.beginPath();
+      ctx.moveTo(outerL[0][0], outerL[0][1]);
+      for (let s = 1; s <= steps; s++) ctx.lineTo(outerL[s][0], outerL[s][1]);
+      for (let s = steps; s >= 0; s--) ctx.lineTo(outerR[s][0], outerR[s][1]);
+      ctx.closePath();
+      ctx.fill();
+
+      // Core ribbon body
+      const gradCore = ctx.createLinearGradient(sx, sy, ex, ey);
+      gradCore.addColorStop(0, `rgba(122, 124, 118, ${(0.78 * alpha).toFixed(3)})`);
+      gradCore.addColorStop(0.55, `rgba(150, 152, 146, ${(0.48 * alpha).toFixed(3)})`);
+      gradCore.addColorStop(1, 'rgba(150, 152, 146, 0)');
+      ctx.fillStyle = gradCore;
+      ctx.beginPath();
+      ctx.moveTo(coreL[0][0], coreL[0][1]);
+      for (let s = 1; s <= steps; s++) ctx.lineTo(coreL[s][0], coreL[s][1]);
+      for (let s = steps; s >= 0; s--) ctx.lineTo(coreR[s][0], coreR[s][1]);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle sunlit linen highlight ridge
+      ctx.strokeStyle = `rgba(226, 228, 222, ${(0.38 * alpha).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.2, rb.baseWidth * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(spinePts[0][0], spinePts[0][1]);
+      for (let s = 1; s <= steps; s++) ctx.lineTo(spinePts[s][0], spinePts[s][1]);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  return anyActive;
+}
+
+function buildAlphaMask(imgA, imgB) {
+  const mw = 140;
+  const mh = 112;
+  const canvas = document.createElement('canvas');
+  canvas.width = mw;
+  canvas.height = mh;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, mw, mh);
+  ctx.drawImage(imgA, 0, 0, mw, mh);
+  const dataA = ctx.getImageData(0, 0, mw, mh).data;
+
+  ctx.clearRect(0, 0, mw, mh);
+  ctx.drawImage(imgB, 0, 0, mw, mh);
+  const dataB = ctx.getImageData(0, 0, mw, mh).data;
+
+  const union = new Uint8Array(mw * mh);
+  for (let i = 0; i < mw * mh; i++) {
+    union[i] = Math.max(dataA[i * 4 + 3], dataB[i * 4 + 3]);
+  }
+  return { w: mw, h: mh, data: union };
 }
 
 export default function HeroSwap({ preloaderDone = true }) {
   const wrapRef = useRef(null);
+  const swayRef = useRef(null);
   const glCanvasRef = useRef(null);
   const ribbonCanvasRef = useRef(null);
   const fallbackFaceRef = useRef(null);
   const fallbackMaskRef = useRef(null);
-  const fallbackStripsRef = useRef(null);
 
   const [useCssFallback, setUseCssFallback] = useState(false);
-  const [isReducedView] = useState(() => shouldReduceMotion());
 
-  // Sync canvas DPR sizing to layout box
+  // Adaptive supersampled backing canvas + redraw on window resize
   useEffect(() => {
     const wrap = wrapRef.current;
     const glC = glCanvasRef.current;
     const rbC = ribbonCanvasRef.current;
-    if (!wrap || !glC || !rbC || useCssFallback || isReducedView) return undefined;
+    if (!wrap || !glC || !rbC || useCssFallback) return undefined;
 
     const resize = () => {
       const rect = wrap.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const isMobile = window.innerWidth < 768;
       const maxDpr = isMobile ? MOTION.heroSwap.dprMaxMobile : MOTION.heroSwap.dprMaxDesktop;
-      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-      const pw = Math.max(1, Math.round(rect.width * dpr));
-      const ph = Math.max(1, Math.round(rect.height * dpr));
+      const renderScale = isMobile
+        ? Math.min(window.devicePixelRatio || 1, maxDpr)
+        : Math.max(2, Math.min(window.devicePixelRatio || 1, maxDpr));
+      const pw = Math.min(2103, Math.max(1, Math.round(rect.width * renderScale)));
+      const ph = Math.min(1683, Math.max(1, Math.round(rect.height * renderScale)));
       if (glC.width !== pw || glC.height !== ph) {
         glC.width = pw;
         glC.height = ph;
@@ -338,6 +478,7 @@ export default function HeroSwap({ preloaderDone = true }) {
         rbC.width = pw;
         rbC.height = ph;
       }
+      window.__heroSwapTl?.requestRedraw?.();
     };
 
     resize();
@@ -348,62 +489,44 @@ export default function HeroSwap({ preloaderDone = true }) {
       ro.disconnect();
       window.removeEventListener('resize', resize);
     };
-  }, [useCssFallback, isReducedView]);
+  }, [useCssFallback]);
 
-  // Expose timeline hook cleanly inside useGSAP
   useGSAP(
     () => {
       if (!preloaderDone) return undefined;
       const wrap = wrapRef.current;
-      if (!wrap) return undefined;
-
-      // Reduced motion: portrait + 0.8s crossfade every 6s
-      if (isReducedView) {
-        const faceEl = fallbackFaceRef.current;
-        const maskEl = fallbackMaskRef.current;
-        if (!faceEl || !maskEl) return undefined;
-
-        gsap.set(wrap, { opacity: 1, filter: 'none' });
-        gsap.set(faceEl, { opacity: 1 });
-        gsap.set(maskEl, { opacity: 0 });
-        const rTl = gsap.timeline({ repeat: -1 });
-        rTl
-          .to({}, { duration: MOTION.heroSwap.reducedInterval })
-          .to(maskEl, { opacity: 1, duration: MOTION.heroSwap.reducedFadeDuration, ease: MOTION.ease.inOut })
-          .to(faceEl, { opacity: 0, duration: MOTION.heroSwap.reducedFadeDuration, ease: MOTION.ease.inOut }, '<')
-          .to({}, { duration: MOTION.heroSwap.reducedInterval })
-          .to(maskEl, { opacity: 0, duration: MOTION.heroSwap.reducedFadeDuration, ease: MOTION.ease.inOut })
-          .to(faceEl, { opacity: 1, duration: MOTION.heroSwap.reducedFadeDuration, ease: MOTION.ease.inOut }, '<');
-
-        const unsubPause = subscribeHeroSwapPaused((paused) => {
-          if (paused) rTl.pause();
-          else rTl.resume();
-        });
-
-        return () => {
-          unsubPause();
-          rTl.kill();
-        };
-      }
+      const swayEl = swayRef.current;
+      if (!wrap || !swayEl) return undefined;
 
       let disposed = false;
-      const isMobile = window.innerWidth < 768;
       const cfg = MOTION.heroSwap;
       const stage = wrap.closest('.hero-stage') || wrap;
+      const reduceMotionPref = shouldReduceMotion();
 
-      // State shared across WebGL + Ribbon canvas + CSS fallback
-      const shaderState = {
-        mode: 0, // 0 face, 1 wrap, 2 mask hold, 3 smoke
-        p: 0,
+      const anim = {
+        progress: 0, // 0 = original portrait, 1 = Moon Knight
+        styleMix: 0, // 0 = Wrap bandages, 1 = Smoke dissolve (smoothly blended -> ZERO interrupt pops)
         seed: Math.random() * 10,
         eyePulse: 0,
       };
+
       let activeRibbons = [];
-      let masterTl = null;
+      let activePuffs = [];
+      let activeParticles = [];
+      let progressTween = null;
+      let styleTween = null;
+      let idleSwayTween = null;
       let eyePulseTween = null;
+      let hovered = false;
+      let hitMask = null;
       let visibleInViewport = true;
       let externalPaused = false;
-      let manualSeekMode = false;
+      let needsRender = true;
+      let leaveDebounce = null;
+      let cachedRect = null;
+      const invalidateRect = () => {
+        cachedRect = null;
+      };
 
       const glCanvas = glCanvasRef.current;
       const rbCanvas = ribbonCanvasRef.current;
@@ -421,19 +544,24 @@ export default function HeroSwap({ preloaderDone = true }) {
       const initWebGL = (imgA, imgB) => {
         try {
           if (!glCanvas) throw new Error('WebGL canvas missing');
+          const glOpts = {
+            alpha: true,
+            premultipliedAlpha: true,
+            antialias: true,
+            powerPreference: 'high-performance',
+          };
           gl =
-            glCanvas.getContext('webgl', {
-              alpha: true,
-              premultipliedAlpha: true,
-              antialias: true,
-              powerPreference: 'high-performance',
-            }) ||
-            glCanvas.getContext('experimental-webgl', {
-              alpha: true,
-              premultipliedAlpha: true,
-              antialias: true,
-            });
+            glCanvas.getContext('webgl2', glOpts) ||
+            glCanvas.getContext('webgl', glOpts) ||
+            glCanvas.getContext('experimental-webgl', glOpts);
           if (!gl) throw new Error('WebGL context unavailable');
+
+          const isWebGL2 =
+            typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+          const anisoExt =
+            gl.getExtension('EXT_texture_filter_anisotropic') ||
+            gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic') ||
+            gl.getExtension('MOZ_EXT_texture_filter_anisotropic');
 
           const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
           const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
@@ -451,7 +579,6 @@ export default function HeroSwap({ preloaderDone = true }) {
 
           gl.useProgram(prog);
 
-          // Fullscreen quad: pos (-1..1), uv (y=0 at top, y=1 at bottom)
           const verts = new Float32Array([
             -1, -1, 0, 1,
              1, -1, 1, 1,
@@ -477,9 +604,21 @@ export default function HeroSwap({ preloaderDone = true }) {
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            if (isWebGL2) {
+              gl.generateMipmap(gl.TEXTURE_2D);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+              if (anisoExt) {
+                const maxAniso = Math.min(
+                  8,
+                  gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4
+                );
+                gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+              }
+            } else {
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            }
             return tex;
           };
 
@@ -489,8 +628,8 @@ export default function HeroSwap({ preloaderDone = true }) {
           locs = {
             uA: gl.getUniformLocation(prog, 'uA'),
             uB: gl.getUniformLocation(prog, 'uB'),
-            uMode: gl.getUniformLocation(prog, 'uMode'),
             uP: gl.getUniformLocation(prog, 'uP'),
+            uStyleMix: gl.getUniformLocation(prog, 'uStyleMix'),
             uSeed: gl.getUniformLocation(prog, 'uSeed'),
             uTime: gl.getUniformLocation(prog, 'uTime'),
             uAspect: gl.getUniformLocation(prog, 'uAspect'),
@@ -511,72 +650,115 @@ export default function HeroSwap({ preloaderDone = true }) {
         }
       };
 
-      const spawnRibbons = (customBaseTimeSec = null) => {
-        const count = isMobile ? cfg.ribbonsMobile : cfg.ribbonsDesktop;
+      const spawnRibbonsAndSmoke = (withRibbons = true) => {
+        const isMobile = window.innerWidth < 768;
         const rect = wrap.getBoundingClientRect();
         const scale = Math.max(0.55, (rect.height || 634) / 634);
-        const nowSec = customBaseTimeSec !== null ? customBaseTimeSec : performance.now() / 1000;
-        const spawned = [];
+        const nowSec = performance.now() / 1000;
 
-        for (let i = 0; i < count; i++) {
+        if (withRibbons) {
+          const count = isMobile ? cfg.ribbonsMobile : cfg.ribbonsDesktop;
+          const ribs = [];
+          for (let i = 0; i < count; i++) {
+            const isLeft = i % 2 === 0;
+            const baseX = (isLeft ? 0.35 : 0.65) + (Math.random() - 0.5) * 0.06;
+            const baseY = 0.40 + Math.random() * 0.16;
+            const dur = cfg.ribbonDurMin + Math.random() * (cfg.ribbonDurMax - cfg.ribbonDurMin);
+            const len = (cfg.ribbonLenMin + Math.random() * (cfg.ribbonLenMax - cfg.ribbonLenMin)) * scale * 0.72;
+            const baseWidth =
+              (cfg.ribbonWidthMin + Math.random() * (cfg.ribbonWidthMax - cfg.ribbonWidthMin)) * scale;
+            ribs.push({
+              baseX,
+              baseY,
+              dirX: isLeft ? -1 : 1,
+              driftX: (isLeft ? -0.05 : 0.05) + (Math.random() - 0.5) * 0.03,
+              driftY: -0.05 - Math.random() * 0.04,
+              spreadX: (165 + Math.random() * 125) * scale,
+              len,
+              baseWidth,
+              curveAmp: (75 + Math.random() * 80) * scale,
+              phase: Math.random() * Math.PI * 2,
+              duration: dur,
+              startTime: nowSec + i * cfg.ribbonStagger,
+            });
+          }
+          activeRibbons = ribs;
+        }
+
+        const puffCount = isMobile ? cfg.smokePuffsMobile : cfg.smokePuffsDesktop;
+        const puffs = [];
+        for (let i = 0; i < puffCount; i++) {
           const isLeft = i % 2 === 0;
-          const baseX = (isLeft ? 0.36 : 0.64) + (Math.random() - 0.5) * 0.05;
-          const baseY = 0.42 + Math.random() * 0.14;
-          const dur = cfg.ribbonDurMin + Math.random() * (cfg.ribbonDurMax - cfg.ribbonDurMin);
-          const len = (cfg.ribbonLenMin + Math.random() * (cfg.ribbonLenMax - cfg.ribbonLenMin)) * scale * 0.72;
-          const baseWidth =
-            (cfg.ribbonWidthMin + Math.random() * (cfg.ribbonWidthMax - cfg.ribbonWidthMin)) * scale;
-          spawned.push({
-            baseX,
-            baseY,
-            dirX: isLeft ? -1 : 1,
-            driftX: (isLeft ? -0.05 : 0.05) + (Math.random() - 0.5) * 0.03,
-            driftY: -0.05 - Math.random() * 0.04,
-            spreadX: (155 + Math.random() * 120) * scale,
-            len,
-            baseWidth,
-            curveAmp: (70 + Math.random() * 75) * scale,
+          puffs.push({
+            x: 0.32 + Math.random() * 0.36,
+            y: withRibbons ? 0.30 + Math.random() * 0.44 : 0.54 + Math.random() * 0.30,
+            vx: (isLeft ? -1 : 1) * (0.03 + Math.random() * 0.045),
+            vy: -0.08 - Math.random() * 0.085,
+            radius: (48 + Math.random() * 68) * scale,
+            alpha: withRibbons ? 0.48 : 0.30,
             phase: Math.random() * Math.PI * 2,
-            duration: dur,
-            startTime: nowSec + i * cfg.ribbonStagger,
+            duration: 0.48 + Math.random() * 0.22,
+            startTime: nowSec + i * 0.022,
           });
         }
-        activeRibbons = spawned;
+        activePuffs = puffs;
+
+        const partCount = isMobile ? cfg.particlesMobile : cfg.particlesDesktop;
+        const parts = [];
+        for (let i = 0; i < partCount; i++) {
+          const isLeft = i % 2 === 0;
+          parts.push({
+            x: 0.28 + Math.random() * 0.44,
+            y: 0.34 + Math.random() * 0.48,
+            vx: (isLeft ? -1 : 1) * (0.02 + Math.random() * 0.045),
+            vy: -0.14 - Math.random() * 0.14,
+            size: (1.1 + Math.random() * 2.0) * scale,
+            alpha: 0.34 + Math.random() * 0.32,
+            phase: Math.random() * Math.PI * 2,
+            duration: 0.50 + Math.random() * 0.28,
+            startTime: nowSec + Math.random() * 0.18,
+          });
+        }
+        activeParticles = parts;
       };
 
-      const renderFrame = (overrideTimeSec = null) => {
-        if (disposed) return;
-        if (overrideTimeSec === null && (manualSeekMode || !visibleInViewport || externalPaused)) return;
-        const nowSec = overrideTimeSec !== null ? overrideTimeSec : performance.now() / 1000;
-
-        if (!fallbackMode && gl && locs) {
-          gl.viewport(0, 0, glCanvas.width, glCanvas.height);
-          gl.clearColor(0, 0, 0, 0);
-          gl.clear(gl.COLOR_BUFFER_BIT);
-          gl.uniform1f(locs.uMode, shaderState.mode);
-          gl.uniform1f(locs.uP, shaderState.p);
-          gl.uniform1f(locs.uSeed, shaderState.seed);
-          gl.uniform1f(locs.uTime, nowSec);
-          gl.uniform1f(locs.uEyePulse, shaderState.eyePulse);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        }
-
-        if (rbCtx && rbCanvas) {
-          const dpr = rbCanvas.width / (wrap.clientWidth || 1);
-          rbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          drawClothRibbons(rbCtx, wrap.clientWidth, wrap.clientHeight, activeRibbons, nowSec);
-        }
-      };
-
-      const syncPlayback = () => {
-        const shouldPause = !visibleInViewport || externalPaused;
-        if (masterTl) {
-          if (shouldPause) masterTl.pause();
-          else masterTl.resume();
-        }
-        if (eyePulseTween) {
-          if (shouldPause) eyePulseTween.pause();
-          else eyePulseTween.resume();
+      const setIdleGiggleActive = (active) => {
+        if (!swayEl || reduceMotionPref) return;
+        if (active) {
+          gsap.set(swayEl, { transformOrigin: '50% 85%' });
+          idleSwayTween?.kill();
+          idleSwayTween = gsap.to(swayEl, {
+            rotation: cfg.idleGiggleDeg,
+            y: cfg.idleGiggleY,
+            duration: cfg.idleGiggleDuration * 0.5,
+            ease: 'sine.inOut',
+            overwrite: 'auto',
+            onComplete: () => {
+              if (disposed || hovered) return;
+              idleSwayTween = gsap.fromTo(
+                swayEl,
+                { rotation: cfg.idleGiggleDeg, y: cfg.idleGiggleY },
+                {
+                  rotation: -cfg.idleGiggleDeg,
+                  y: -cfg.idleGiggleY,
+                  duration: cfg.idleGiggleDuration,
+                  repeat: -1,
+                  yoyo: true,
+                  ease: 'sine.inOut',
+                }
+              );
+            },
+          });
+        } else {
+          idleSwayTween?.kill();
+          idleSwayTween = null;
+          gsap.to(swayEl, {
+            rotation: 0,
+            y: 0,
+            duration: 0.22,
+            ease: 'power3.out',
+            overwrite: 'auto',
+          });
         }
       };
 
@@ -584,206 +766,267 @@ export default function HeroSwap({ preloaderDone = true }) {
         if (!fallbackMode) return;
         const faceEl = fallbackFaceRef.current;
         const maskEl = fallbackMaskRef.current;
-        const stripsEl = fallbackStripsRef.current;
         if (!faceEl || !maskEl) return;
 
-        if (shaderState.mode === 0) {
-          gsap.set(faceEl, { opacity: 1, filter: 'none' });
-          gsap.set(maskEl, { opacity: 0, clipPath: 'inset(100% 0 0 0)', filter: 'none' });
-          if (stripsEl) stripsEl.style.opacity = '0';
-        } else if (shaderState.mode === 1) {
-          const p = shaderState.p;
-          if (stripsEl) {
-            stripsEl.style.opacity = p < 0.7 ? '1' : `${Math.max(0, 1 - (p - 0.7) / 0.3)}`;
-          }
-          const topPct = Math.max(0, Math.round((1 - p) * 100));
-          gsap.set(maskEl, { opacity: 1, clipPath: `inset(${topPct}% 0 0 0)`, filter: 'none' });
-        } else if (shaderState.mode === 2) {
+        const p = anim.progress;
+        gsap.set(faceEl, { opacity: Math.max(0, 1 - p * 1.15) });
+        if (p <= 0.005) {
           gsap.set(maskEl, {
-            opacity: 1,
-            clipPath: 'inset(0% 0 0 0)',
-            filter: `brightness(${1 + shaderState.eyePulse * 0.06})`,
+            opacity: 0,
+            scale: 1,
+            transformOrigin: '50% 37%',
+            clipPath: 'inset(100% 0 0 0)',
+            filter: 'none',
           });
-          if (stripsEl) stripsEl.style.opacity = '0';
-        } else if (shaderState.mode === 3) {
-          const p = shaderState.p;
-          const cutTop = Math.min(100, Math.round(p * 115));
-          gsap.set(faceEl, { opacity: 1 });
+        } else {
+          const topPct = Math.max(0, Math.round((1 - p) * 100));
           gsap.set(maskEl, {
-            opacity: Math.max(0, 1 - p * 1.15),
-            clipPath: `inset(${cutTop}% 0 0 0)`,
-            filter: `blur(${(Math.sin(p * Math.PI) * 6).toFixed(1)}px)`,
+            opacity: Math.min(1, p * 1.15),
+            scale: 1 + 0.05 * p,
+            transformOrigin: '50% 37%',
+            clipPath: `inset(${topPct}% 0 0 0)`,
+            filter: `brightness(${1 + anim.eyePulse * 0.06})`,
           });
         }
       };
 
-      const startMasterTimeline = () => {
+      const renderFrame = (forceInitial = false) => {
+        if (disposed || (!forceInitial && (!visibleInViewport || externalPaused))) return;
+        const nowSec = performance.now() / 1000;
+
+        const isAnimatingOverlay =
+          activeRibbons.length > 0 || activePuffs.length > 0 || activeParticles.length > 0;
+        const isMoving = Boolean(progressTween?.isActive() || styleTween?.isActive());
+        const isHoldingMoonKnight = anim.progress >= 0.999;
+        if (!needsRender && !isAnimatingOverlay && !isMoving && !isHoldingMoonKnight) return;
+        needsRender = false;
+
+        if (!fallbackMode && gl && locs) {
+          gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.uniform1f(locs.uP, anim.progress);
+          gl.uniform1f(locs.uStyleMix, anim.styleMix);
+          gl.uniform1f(locs.uSeed, anim.seed);
+          gl.uniform1f(locs.uTime, nowSec);
+          gl.uniform1f(locs.uEyePulse, anim.eyePulse);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+
+        if (rbCtx && rbCanvas) {
+          const dpr = rbCanvas.width / (wrap.clientWidth || 1);
+          rbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const stillGoing = drawClothAndSmoke(
+            rbCtx,
+            wrap.clientWidth,
+            wrap.clientHeight,
+            activeRibbons,
+            activePuffs,
+            activeParticles,
+            nowSec
+          );
+          if (!stillGoing) {
+            activeRibbons = [];
+            activePuffs = [];
+            activeParticles = [];
+          }
+        }
+      };
+
+      const startWrapIn = () => {
+        progressTween?.kill();
+        styleTween?.kill();
+        setIdleGiggleActive(false);
+
+        if (anim.progress <= 0.02) {
+          anim.seed = Math.random() * 10;
+          anim.styleMix = 0;
+        } else {
+          // Smoothly blend back toward wrap style if interrupting mid-smoke dissolve
+          styleTween = gsap.to(anim, {
+            styleMix: 0,
+            duration: cfg.styleBlendDuration,
+            ease: 'power2.out',
+            onUpdate: () => {
+              needsRender = true;
+            },
+          });
+        }
+
+        if (anim.progress < 0.75) {
+          spawnRibbonsAndSmoke(false);
+        }
+
+        const remaining = Math.max(0.08, 1 - anim.progress);
+        needsRender = true;
+        progressTween = gsap.to(anim, {
+          progress: 1,
+          duration: Math.max(0.14, cfg.wrapDuration * remaining),
+          ease: cfg.easeWrap,
+          onUpdate: () => {
+            needsRender = true;
+            runCssFallbackStep();
+          },
+          onComplete: () => {
+            anim.progress = 1;
+            progressTween = null;
+            needsRender = true;
+            runCssFallbackStep();
+          },
+        });
+      };
+
+      const startSmokeOut = () => {
+        progressTween?.kill();
+        styleTween?.kill();
+
+        if (anim.progress >= 0.96) {
+          anim.seed = Math.random() * 10;
+          anim.styleMix = 1;
+        } else {
+          styleTween = gsap.to(anim, {
+            styleMix: 1,
+            duration: cfg.styleBlendDuration,
+            ease: 'power2.out',
+            onUpdate: () => {
+              needsRender = true;
+            },
+          });
+        }
+
+        if (anim.progress > 0.12) {
+          spawnRibbonsAndSmoke(anim.progress >= 0.35);
+        }
+
+        const dur = Math.max(0.16, cfg.smokeDuration * Math.max(0.15, anim.progress));
+        needsRender = true;
+        progressTween = gsap.to(anim, {
+          progress: 0,
+          duration: dur,
+          ease: cfg.easeSmoke,
+          onUpdate: () => {
+            needsRender = true;
+            runCssFallbackStep();
+          },
+          onComplete: () => {
+            anim.progress = 0;
+            anim.styleMix = 0;
+            progressTween = null;
+            needsRender = true;
+            runCssFallbackStep();
+            if (!hovered && visibleInViewport && !externalPaused) {
+              setIdleGiggleActive(true);
+            }
+          },
+        });
+      };
+
+      const setHoverState = (next) => {
+        if (next === hovered) return;
+        hovered = next;
+        if (hovered) startWrapIn();
+        else startSmokeOut();
+      };
+
+      const isOverSilhouette = (clientX, clientY) => {
+        const rect = cachedRect || (cachedRect = wrap.getBoundingClientRect());
+        if (!rect.width || !rect.height) return false;
+        const nx = (clientX - rect.left) / rect.width;
+        const ny = (clientY - rect.top) / rect.height;
+        if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return false;
+        if (!hitMask) return true;
+        const px = Math.min(hitMask.w - 1, Math.max(0, Math.floor(nx * hitMask.w)));
+        const py = Math.min(hitMask.h - 1, Math.max(0, Math.floor(ny * hitMask.h)));
+        return hitMask.data[py * hitMask.w + px] > 18;
+      };
+
+      const onPointerMove = (e) => {
+        if (e.pointerType === 'touch') return;
+        const hit = isOverSilhouette(e.clientX, e.clientY);
+        if (hit) {
+          if (leaveDebounce) {
+            clearTimeout(leaveDebounce);
+            leaveDebounce = null;
+          }
+          setHoverState(true);
+        } else if (hovered && !leaveDebounce) {
+          leaveDebounce = setTimeout(() => {
+            leaveDebounce = null;
+            setHoverState(false);
+          }, 55);
+        }
+      };
+
+      const onPointerLeave = (e) => {
+        if (e.pointerType === 'touch') return;
+        if (leaveDebounce) {
+          clearTimeout(leaveDebounce);
+          leaveDebounce = null;
+        }
+        setHoverState(false);
+      };
+
+      const onTap = (e) => {
+        if (e.target.closest('a, button')) return;
+        const isCoarse = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+        if (!isCoarse && window.innerWidth >= 768) return;
+        if (!isOverSilhouette(e.clientX, e.clientY)) return;
+        setHoverState(!hovered);
+      };
+
+      const initInteractionsAndIdle = () => {
         if (disposed) return;
 
-        // Eye glow pulse (+8% yoyo over 1.6s during mask hold)
-        eyePulseTween = gsap.to(shaderState, {
+        eyePulseTween = gsap.to(anim, {
           eyePulse: 1,
           duration: cfg.eyeGlowDuration * 0.5,
           repeat: -1,
           yoyo: true,
           ease: 'sine.inOut',
-        });
-
-        // 0.00-0.60s first-load ghost fade-in -> full portrait
-        gsap.set(wrap, {
-          opacity: 0.12,
-          filter: 'brightness(1.35) contrast(0.35)',
-        });
-        gsap.to(wrap, {
-          opacity: 1,
-          filter: 'brightness(1) contrast(1)',
-          duration: cfg.introDuration,
-          ease: 'power2.out',
-          clearProps: 'filter',
-        });
-
-        // Repeating cycle starting after first-load 0.60-1.00s intro+hold
-        const loopTl = gsap.timeline({ repeat: -1, paused: true });
-        loopTl
-          .call(() => {
-            shaderState.mode = 0;
-            shaderState.p = 0;
-            shaderState.seed = Math.random() * 10;
-            activeRibbons = [];
-            runCssFallbackStep();
-          })
-          // Wrap (face -> mask), 0.7s
-          .fromTo(
-            shaderState,
-            { p: 0 },
-            {
-              p: 1,
-              duration: cfg.wrapDuration,
-              ease: cfg.easeWrap,
-              immediateRender: false,
-              onStart: () => {
-                shaderState.mode = 1;
-                shaderState.p = 0;
-              },
-              onUpdate: runCssFallbackStep,
-            }
-          )
-          // Hold mask, 1.2s
-          .call(() => {
-            shaderState.mode = 2;
-            shaderState.p = 1;
-            runCssFallbackStep();
-          })
-          .to({}, { duration: cfg.holdMask })
-          // Smoke (mask -> face) + 2D cloth ribbons, 1.0s
-          .fromTo(
-            shaderState,
-            { p: 0 },
-            {
-              p: 1,
-              duration: cfg.smokeDuration,
-              ease: cfg.easeSmoke,
-              immediateRender: false,
-              onStart: () => {
-                shaderState.mode = 3;
-                shaderState.p = 0;
-                spawnRibbons();
-              },
-              onUpdate: runCssFallbackStep,
-            }
-          )
-          // Hold face, 2.0s before repeating
-          .call(() => {
-            shaderState.mode = 0;
-            shaderState.p = 0;
-            activeRibbons = [];
-            runCssFallbackStep();
-          })
-          .to({}, { duration: cfg.holdFace });
-
-        // Offset initial cycle so first load runs 0.60 intro + 0.40 hold (t=1.00 wrap start)
-        const bootTl = gsap.timeline({
-          onComplete: () => {
-            masterTl = loopTl;
-            loopTl.play(0);
-            syncPlayback();
+          onUpdate: () => {
+            if (anim.progress >= 0.999) needsRender = true;
           },
         });
-        bootTl.to({}, { duration: cfg.introDuration + cfg.introHoldFace });
 
-        masterTl = bootTl;
-        let seededSmokeRibbons = false;
+        setIdleGiggleActive(true);
+
         window.__heroSwapTl = {
-          getCycleTl: () => loopTl,
-          getMode: () => shaderState.mode,
-          getP: () => shaderState.p,
-          renderAtReferenceTime: (tSec) => {
-            // Deterministic storyboard sampler matching 0.00-3.75s reference curve
-            manualSeekMode = true;
-            bootTl.pause();
-            loopTl.pause();
-            eyePulseTween.pause();
-            gsap.killTweensOf(wrap);
-
-            if (tSec < 0.6) {
-              const k = Math.min(1, tSec / 0.6);
-              const e = 1 - Math.pow(1 - k, 2); // power2.out
-              gsap.set(wrap, {
-                opacity: 0.12 + 0.88 * e,
-                filter: `brightness(${(1.35 - 0.35 * e).toFixed(3)}) contrast(${(0.35 + 0.65 * e).toFixed(3)})`,
-              });
-              shaderState.mode = 0;
-              shaderState.p = 0;
-              activeRibbons = [];
-              renderFrame(tSec);
-            } else if (tSec < 1.0) {
-              gsap.set(wrap, { opacity: 1, filter: 'none' });
-              shaderState.mode = 0;
-              shaderState.p = 0;
-              activeRibbons = [];
-              renderFrame(tSec);
-            } else if (tSec < 1.65) {
-              gsap.set(wrap, { opacity: 1, filter: 'none' });
-              const raw = Math.min(1, (tSec - 1.0) / 0.65);
-              shaderState.mode = 1;
-              shaderState.p = Math.min(1, 0.12 + 0.88 * raw);
-              activeRibbons = [];
-              renderFrame(tSec);
-            } else if (tSec < 2.25) {
-              gsap.set(wrap, { opacity: 1, filter: 'none' });
-              shaderState.mode = 2;
-              shaderState.p = 1;
-              shaderState.eyePulse = 0.8;
-              activeRibbons = [];
-              renderFrame(tSec);
-            } else if (tSec < 3.25) {
-              gsap.set(wrap, { opacity: 1, filter: 'none' });
-              const raw = Math.min(1, (tSec - 2.25) / 1.0);
-              shaderState.mode = 3;
-              shaderState.p = gsap.parseEase(cfg.easeSmoke)(raw);
-              if (!seededSmokeRibbons) {
-                seededSmokeRibbons = true;
-                spawnRibbons(2.25);
-              }
-              renderFrame(tSec);
-            } else {
-              gsap.set(wrap, { opacity: 1, filter: 'none' });
-              shaderState.mode = 0;
-              shaderState.p = 0;
-              activeRibbons = [];
-              renderFrame(tSec);
+          hoverIn: () => setHoverState(true),
+          hoverOut: () => setHoverState(false),
+          requestRedraw: () => {
+            needsRender = true;
+            renderFrame();
+          },
+          getState: () => ({
+            progress: anim.progress,
+            styleMix: anim.styleMix,
+            hovered,
+          }),
+          setPreview: (p, styleMix = 0) => {
+            progressTween?.kill();
+            styleTween?.kill();
+            anim.progress = p;
+            anim.styleMix = styleMix;
+            anim.eyePulse = p >= 0.95 ? 0.85 : 0;
+            if (styleMix > 0.5 && p < 0.9 && activeRibbons.length === 0) {
+              spawnRibbonsAndSmoke(true);
             }
+            if (p > 0.02) setIdleGiggleActive(false);
+            needsRender = true;
+            renderFrame();
           },
         };
 
-        const onTick = () => renderFrame(null);
+        const onTick = () => renderFrame();
         gsap.ticker.add(onTick);
         tickUnsub = () => gsap.ticker.remove(onTick);
-        renderFrame(0);
-        syncPlayback();
+
+        anim.progress = 0;
+        anim.styleMix = 0;
+        needsRender = true;
+        renderFrame(true);
       };
 
-      // Reliable IntersectionObserver pause when hero < 30% visible (independent of ScrollTrigger refresh timing)
       let visObserver = null;
       if (typeof IntersectionObserver !== 'undefined') {
         visObserver = new IntersectionObserver(
@@ -791,7 +1034,14 @@ export default function HeroSwap({ preloaderDone = true }) {
             const entry = entries[0];
             if (!entry) return;
             visibleInViewport = entry.intersectionRatio >= MOTION.heroSwap.visibilityThreshold;
-            syncPlayback();
+            if (visibleInViewport) {
+              needsRender = true;
+              eyePulseTween?.resume();
+              if (!hovered && anim.progress <= 0.02) setIdleGiggleActive(true);
+            } else {
+              eyePulseTween?.pause();
+              idleSwayTween?.pause();
+            }
           },
           { threshold: [0, MOTION.heroSwap.visibilityThreshold, 0.5] }
         );
@@ -800,13 +1050,12 @@ export default function HeroSwap({ preloaderDone = true }) {
 
       const unsubExternal = subscribeHeroSwapPaused((paused) => {
         externalPaused = paused;
-        syncPlayback();
+        if (!paused) needsRender = true;
       });
 
       const onContextLost = (e) => {
         e.preventDefault();
         externalPaused = true;
-        syncPlayback();
       };
       const onContextRestored = () => {
         Promise.all([
@@ -817,23 +1066,20 @@ export default function HeroSwap({ preloaderDone = true }) {
             if (!disposed) {
               initWebGL(a, b);
               externalPaused = false;
-              syncPlayback();
+              needsRender = true;
+              renderFrame();
             }
           })
           .catch(() => {});
       };
 
+      wrap.addEventListener('pointermove', onPointerMove, { passive: true });
+      wrap.addEventListener('pointerleave', onPointerLeave);
+      wrap.addEventListener('click', onTap);
+      window.addEventListener('resize', invalidateRect, { passive: true });
+      window.addEventListener('scroll', invalidateRect, { passive: true });
       glCanvas?.addEventListener('webglcontextlost', onContextLost);
       glCanvas?.addEventListener('webglcontextrestored', onContextRestored);
-
-      // Optional interaction: click on figure triggers next swap early when idle
-      const onStageClick = (e) => {
-        if (e.target.closest('a, button')) return;
-        if (masterTl && shaderState.mode === 0) {
-          masterTl.play(0);
-        }
-      };
-      wrap.addEventListener('click', onStageClick);
 
       Promise.all([
         loadHeroImage('/hero/me-cutout.webp', '/hero/me-cutout.png'),
@@ -841,27 +1087,35 @@ export default function HeroSwap({ preloaderDone = true }) {
       ])
         .then(([imgA, imgB]) => {
           if (disposed) return;
+          hitMask = buildAlphaMask(imgA, imgB);
           initWebGL(imgA, imgB);
-          startMasterTimeline();
+          initInteractionsAndIdle();
         })
         .catch((err) => {
           console.error('[HeroSwap] Texture preload error:', err);
           if (!disposed) {
             fallbackMode = true;
             setUseCssFallback(true);
-            startMasterTimeline();
+            initInteractionsAndIdle();
           }
         });
 
       return () => {
         disposed = true;
         delete window.__heroSwapTl;
+        if (leaveDebounce) clearTimeout(leaveDebounce);
         tickUnsub?.();
         visObserver?.disconnect();
         unsubExternal();
-        masterTl?.kill();
+        progressTween?.kill();
+        styleTween?.kill();
+        idleSwayTween?.kill();
         eyePulseTween?.kill();
-        wrap.removeEventListener('click', onStageClick);
+        wrap.removeEventListener('pointermove', onPointerMove);
+        wrap.removeEventListener('pointerleave', onPointerLeave);
+        wrap.removeEventListener('click', onTap);
+        window.removeEventListener('resize', invalidateRect);
+        window.removeEventListener('scroll', invalidateRect);
         glCanvas?.removeEventListener('webglcontextlost', onContextLost);
         glCanvas?.removeEventListener('webglcontextrestored', onContextRestored);
         if (gl) {
@@ -872,48 +1126,59 @@ export default function HeroSwap({ preloaderDone = true }) {
         }
       };
     },
-    { scope: wrapRef, dependencies: [preloaderDone, isReducedView] }
+    { scope: wrapRef, dependencies: [preloaderDone] }
   );
 
   return (
     <div ref={wrapRef} className="hero-fx hero-swap-wrap">
-      {!useCssFallback && !isReducedView && (
-        <>
-          <canvas
-            ref={glCanvasRef}
-            className="hero-fx-gl"
-            aria-label="Sumit Vishnu portrait and Moon Knight transition"
-          />
-          <canvas ref={ribbonCanvasRef} className="hero-fx-ribbons" aria-hidden="true" />
-        </>
-      )}
+      <div ref={swayRef} className="hero-idle-sway" style={{ width: '100%', height: '100%' }}>
+        {!useCssFallback && (
+          <>
+            <canvas
+              ref={glCanvasRef}
+              width={2103}
+              height={1683}
+              className="hero-fx-gl"
+              aria-label="Sumit Vishnu portrait with smooth bandage wrap and Moon Knight smoke transition"
+            />
+            <canvas
+              ref={ribbonCanvasRef}
+              width={2103}
+              height={1683}
+              className="hero-fx-ribbons"
+              aria-hidden="true"
+            />
+          </>
+        )}
 
-      {(useCssFallback || isReducedView) && (
-        <div className="hero-fx-fallback-stack">
-          <img
-            ref={fallbackFaceRef}
-            src="/hero/me-cutout.webp"
-            alt="Sumit Vishnu"
-            className="hero-fx-fallback-img"
-            onError={(e) => {
-              e.currentTarget.src = '/hero/me-cutout.png';
-            }}
-          />
-          <img
-            ref={fallbackMaskRef}
-            src="/hero/moonknight-aligned.webp"
-            alt="Moon Knight"
-            className="hero-fx-fallback-img"
-            style={{ opacity: 0 }}
-            onError={(e) => {
-              e.currentTarget.src = '/hero/moonknight-aligned.png';
-            }}
-          />
-          {useCssFallback && !isReducedView && (
-            <div ref={fallbackStripsRef} className="hero-fx-fallback-strips" aria-hidden="true" />
-          )}
-        </div>
-      )}
+        {useCssFallback && (
+          <div className="hero-fx-fallback-stack">
+            <img
+              ref={fallbackFaceRef}
+              src="/hero/me-cutout.webp"
+              alt="Sumit Vishnu"
+              width={2103}
+              height={1683}
+              className="hero-fx-fallback-img"
+              onError={(e) => {
+                e.currentTarget.src = '/hero/me-cutout.png';
+              }}
+            />
+            <img
+              ref={fallbackMaskRef}
+              src="/hero/moonknight-aligned.webp"
+              alt="Moon Knight"
+              width={2103}
+              height={1683}
+              className="hero-fx-fallback-img"
+              style={{ opacity: 0 }}
+              onError={(e) => {
+                e.currentTarget.src = '/hero/moonknight-aligned.png';
+              }}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

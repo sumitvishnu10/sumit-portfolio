@@ -4,11 +4,38 @@ let goToHandler = null;
 let heroActive = true;
 let heroDarkHeader = false;
 let heroSwapPaused = false;
+let menuSnapPaused = false;
+let activePanelId = 'home';
 
 const activeListeners = new Set();
+const activePanelListeners = new Set();
 const headerDarkListeners = new Set();
 const swapPauseListeners = new Set();
 const nextRevealListeners = new Set();
+
+export function setActivePanelId(id) {
+  if (!id || activePanelId === id) return;
+  activePanelId = id;
+  activePanelListeners.forEach((cb) => cb(id));
+}
+
+export function getActivePanelId() {
+  return activePanelId;
+}
+
+export function subscribeActivePanelId(cb) {
+  activePanelListeners.add(cb);
+  cb(activePanelId);
+  return () => activePanelListeners.delete(cb);
+}
+
+export function setMenuSnapPaused(val) {
+  menuSnapPaused = Boolean(val);
+}
+
+export function isMenuSnapPaused() {
+  return menuSnapPaused;
+}
 
 export function registerHeroSnapGoTo(fn) {
   goToHandler = fn;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Home from './pages/Home';
 import ProjectDetail from './pages/ProjectDetail';
 import NotFound from './pages/NotFound';
@@ -13,7 +13,6 @@ import { RouteTransitionProvider } from './components/ui/RouteTransition';
 import { refreshScrollTriggers } from './config/motion';
 
 function PortfolioShell() {
-  const location = useLocation();
   const [preloaderDone, setPreloaderDone] = useState(() => {
     try {
       return Boolean(sessionStorage.getItem('sv_preloaded'));
@@ -21,8 +20,6 @@ function PortfolioShell() {
       return true;
     }
   });
-
-  const isHome = location.pathname === '/';
 
   return (
     <>
@@ -38,7 +35,7 @@ function PortfolioShell() {
       />
 
       <Navbar preloaderDone={preloaderDone} />
-      <ScrollHUD showSectionDots={isHome} />
+      <ScrollHUD />
       <CustomCursor />
 
       <SmoothScroll>

@@ -1,4 +1,4 @@
-import { gsap, useGSAP, SplitText, MOTION } from '../config/motion';
+import { gsap, useGSAP, SplitText, MOTION, getQuery } from '../config/motion';
 
 /**
  * Reusable scroll reveal hook supporting fadeUp, clipMedia, wordScrub, and counter reveals.
@@ -25,7 +25,7 @@ export function useReveal(
 
       const mm = gsap.matchMedia();
 
-      mm.add(MOTION.queries.allowMotion, () => {
+      mm.add(getQuery('allowMotion'), () => {
         if (type === 'clipMedia') {
           targets.forEach((el, idx) => {
             const inner = el.querySelector('.media-slot-box') || el;
@@ -133,11 +133,11 @@ export function useReveal(
         return undefined;
       });
 
-      mm.add(MOTION.queries.reduced, () => {
+      mm.add(getQuery('reduced'), () => {
         if (type === 'wordScrub' || type === 'counter') return;
         gsap.from(targets, {
           opacity: 0,
-          duration: MOTION.duration.fast,
+          duration: MOTION.duration.reducedFade,
           ease: MOTION.ease.gentle,
           clearProps: 'opacity',
           scrollTrigger: {

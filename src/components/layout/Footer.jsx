@@ -5,8 +5,9 @@ import { SOCIAL_LINKS } from '../../config/links';
 import githubData from '../../data/github-repos.json';
 import { SKILLS } from '../../data/skills';
 import { PROFILE } from '../../data/profile';
-import { gsap, useGSAP, ScrollTrigger, SplitText, MOTION, scrollToTarget } from '../../config/motion';
+import { scrollToTarget } from '../../config/motion';
 import { useMagnetic } from '../../hooks/useMagnetic';
+import { useFooterScroll } from '../../hooks/scroll/useFooterScroll';
 import { useToast } from '../../context/uiContexts';
 import MediaSlot from '../ui/MediaSlot';
 import Signature from '../ui/Signature';
@@ -46,113 +47,7 @@ export default function Footer() {
 
   useMagnetic(footerRef, '[data-magnetic]', [formOpen]);
 
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-
-      mm.add(MOTION.queries.allowMotion, () => {
-        gsap.from('.footer-col', {
-          y: 26,
-          opacity: 0,
-          duration: MOTION.duration.base,
-          stagger: MOTION.stagger.items,
-          ease: MOTION.ease.out,
-          clearProps: 'transform,opacity',
-          scrollTrigger: {
-            trigger: '.footer-top-grid',
-            start: 'top 86%',
-            once: true,
-          },
-        });
-
-        const splitClosing = new SplitText('.footer-closing-line', {
-          type: 'lines,chars',
-          mask: 'lines',
-        });
-
-        gsap.from(splitClosing.chars, {
-          yPercent: 115,
-          opacity: 0,
-          duration: MOTION.duration.base,
-          stagger: 0.015,
-          ease: MOTION.ease.expo,
-          clearProps: 'transform,opacity',
-          scrollTrigger: {
-            trigger: '.footer-closing-line',
-            start: 'top 90%',
-            once: true,
-          },
-        });
-
-        gsap.from('.footer-center-slot .media-slot-box', {
-          clipPath: 'inset(100% 0% 0% 0%)',
-          scale: 1.12,
-          duration: MOTION.duration.slow,
-          ease: MOTION.ease.expo,
-          clearProps: 'clipPath,transform',
-          scrollTrigger: {
-            trigger: '.footer-center-slot',
-            start: 'top 88%',
-            once: true,
-          },
-        });
-
-        gsap.fromTo(
-          '.footer-closing-wrap',
-          { yPercent: 8 },
-          {
-            yPercent: -8,
-            ease: MOTION.ease.scrub,
-            scrollTrigger: {
-              trigger: footerRef.current,
-              start: 'top bottom',
-              end: 'bottom bottom',
-              scrub: true,
-            },
-          }
-        );
-
-        let orbitClean = null;
-        if (orbitRef.current) {
-          const spinTween = gsap.to(orbitRef.current, {
-            rotation: 360,
-            duration: 18,
-            repeat: -1,
-            ease: 'none',
-          });
-          let velReset = null;
-          const velTrig = ScrollTrigger.create({
-            start: 0,
-            end: 'max',
-            onUpdate: (self) => {
-              const vel = Math.abs(self.getVelocity());
-              if (vel < 40) return;
-              gsap.to(spinTween, {
-                timeScale: gsap.utils.clamp(1, 6, 1 + vel / 450),
-                duration: 0.35,
-                overwrite: 'auto',
-              });
-              clearTimeout(velReset);
-              velReset = setTimeout(() => {
-                gsap.to(spinTween, { timeScale: 1, duration: 0.8, ease: MOTION.ease.out });
-              }, 240);
-            },
-          });
-          orbitClean = () => {
-            clearTimeout(velReset);
-            velTrig.kill();
-            spinTween.kill();
-          };
-        }
-
-        return () => {
-          orbitClean?.();
-          splitClosing.revert();
-        };
-      });
-    },
-    { scope: footerRef }
-  );
+  useFooterScroll(footerRef, orbitRef);
 
   const validate = () => {
     const errors = {};
@@ -229,7 +124,7 @@ export default function Footer() {
   };
 
   return (
-    <footer ref={footerRef} id="contact" className="lando-footer">
+    <footer ref={footerRef} id="contact" className="lando-footer panel">
       <div className="section-container footer-inner-content">
         {/* Large centered visual showcase block */}
         <div className="footer-center-slot">
@@ -323,7 +218,7 @@ export default function Footer() {
           </div>
 
           <div className="footer-col footer-col--cta">
-            <h3 className="footer-col-title">Contact</h3>
+            <h3 className="footer-col-title footer-contact-heading">Contact</h3>
             <a href={SOCIAL_LINKS.emailWithSubject} className="footer-email-link">
               {EMAIL_ADDRESS}
             </a>

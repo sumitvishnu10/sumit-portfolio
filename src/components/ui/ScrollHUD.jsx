@@ -1,38 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { gsap, useGSAP, ScrollTrigger, MOTION, scrollToTarget } from '../../config/motion';
-import { goToPanel, isHeroPanelActive, subscribeHeroActive } from '../../config/heroSnap';
-
-const HOME_SECTIONS = [
-  { id: 'home', label: 'Hero' },
-  { id: 'about', label: 'About' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'opensource', label: 'Open Source' },
-  { id: 'experience', label: 'Experience' },
-  { id: 'skills', label: 'Skills' },
-  { id: 'nyxora', label: 'Nyxora' },
-  { id: 'contact', label: 'Contact' },
-];
+import { goToPanel } from '../../config/heroSnap';
 
 /**
- * Global scroll progress bar, active section indicator dots (Home),
- * back-to-top button with rotating progress ring, and subtle film grain overlay.
+ * Global 2px accent scroll progress bar, back-to-top button with SVG progress
+ * ring (>600px), and subtle film grain overlay.
  */
-export default function ScrollHUD({ showSectionDots = false }) {
+export default function ScrollHUD() {
   const hudRef = useRef(null);
   const progressBarRef = useRef(null);
   const ringCircleRef = useRef(null);
   const ringSvgRef = useRef(null);
-  const [activeId, setActiveId] = useState('home');
   const [showBackTop, setShowBackTop] = useState(false);
-
-  useEffect(() => {
-    return subscribeHeroActive((isHero) => {
-      if (showSectionDots && isHero) {
-        setActiveId('home');
-      }
-    });
-  }, [showSectionDots]);
 
   const circumference = 2 * Math.PI * 19;
 
@@ -57,38 +37,16 @@ export default function ScrollHUD({ showSectionDots = false }) {
         },
       });
 
-      const dotTriggers = [];
-      if (showSectionDots) {
-        HOME_SECTIONS.forEach(({ id }) => {
-          const el = document.getElementById(id);
-          if (!el) return;
-          dotTriggers.push(
-            ScrollTrigger.create({
-              trigger: el,
-              start: 'top 52%',
-              end: 'bottom 52%',
-              onEnter: () => {
-                if (!isHeroPanelActive() || id === 'home') setActiveId(id);
-              },
-              onEnterBack: () => {
-                if (!isHeroPanelActive() || id === 'home') setActiveId(id);
-              },
-            })
-          );
-        });
-      }
-
       return () => {
         progressTrig.kill();
-        dotTriggers.forEach((t) => t.kill());
       };
     },
-    { scope: hudRef, dependencies: [showSectionDots] }
+    { scope: hudRef }
   );
 
   return (
     <div ref={hudRef} className="scroll-hud-layer">
-      {/* Subtle 2px top scroll progress bar */}
+      {/* 2px top accent scroll progress bar */}
       <div className="scroll-progress-track" aria-hidden="true">
         <div ref={progressBarRef} className="scroll-progress-fill" />
       </div>
@@ -96,31 +54,7 @@ export default function ScrollHUD({ showSectionDots = false }) {
       {/* Global film-grain overlay (<= 0.04 opacity) */}
       {MOTION.toggles.grain && <div className="ambient-grain-overlay" aria-hidden="true" />}
 
-      {/* Desktop active section indicator dots on Home */}
-      {showSectionDots && (
-        <nav className="section-dots-nav" aria-label="Section progress navigation">
-          {HOME_SECTIONS.map((sec) => {
-            const isActive = activeId === sec.id;
-            return (
-              <button
-                key={sec.id}
-                type="button"
-                aria-label={`Jump to ${sec.label}`}
-                aria-current={isActive ? 'location' : undefined}
-                onClick={() => {
-                  if (!goToPanel(sec.id, 24)) scrollToTarget(sec.id, 24);
-                }}
-                className={`section-dot-btn ${isActive ? 'is-active' : ''}`}
-              >
-                <span className="section-dot-tooltip">{sec.label}</span>
-                <span className="section-dot-pip" aria-hidden="true" />
-              </button>
-            );
-          })}
-        </nav>
-      )}
-
-      {/* Back to top with rotating SVG progress ring */}
+      {/* Back to top with SVG progress ring after 600px */}
       <button
         type="button"
         onClick={() => {

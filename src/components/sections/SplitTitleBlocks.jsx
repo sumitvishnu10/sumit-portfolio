@@ -1,8 +1,10 @@
 import { useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import MediaSlot from '../ui/MediaSlot';
-import { gsap, useGSAP, SplitText, MOTION, scrollToTarget } from '../../config/motion';
+import { scrollToTarget } from '../../config/motion';
+import Panel from '../ui/Panel';
 import RollingText from '../ui/RollingText';
+import { useSplitWorkScroll } from '../../hooks/scroll/useSelectedWorkScroll';
 
 const SPLIT_BLOCKS = [
   {
@@ -26,165 +28,10 @@ const SPLIT_BLOCKS = [
 export default function SplitTitleBlocks() {
   const sectionRef = useRef(null);
 
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-
-      mm.add(MOTION.queries.allowMotion, () => {
-        // Flank tall MediaSlots slide in from outer left and right edges
-        gsap.from('.split-flank--left', {
-          xPercent: -45,
-          opacity: 0,
-          duration: MOTION.duration.slow,
-          ease: MOTION.ease.expo,
-          clearProps: 'transform,opacity',
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: 'top 80%',
-            once: true,
-          },
-        });
-
-        gsap.from('.split-flank--right', {
-          xPercent: 45,
-          opacity: 0,
-          duration: MOTION.duration.slow,
-          ease: MOTION.ease.expo,
-          clearProps: 'transform,opacity',
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: 'top 80%',
-            once: true,
-          },
-        });
-
-        // Giant 12vw titles + lime scribble underline drawn on scroll
-        const cards = Array.from(sectionRef.current?.querySelectorAll('.split-block-card') || []);
-        cards.forEach((card) => {
-          const line1 = card.querySelector('.split-line-1');
-          const line2 = card.querySelector('.split-line-2');
-          const scribble = card.querySelector('.split-scribble-path');
-          const meta = card.querySelectorAll('.split-block-desc, .split-block-cta');
-
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: card,
-              start: 'top 82%',
-              once: true,
-            },
-          });
-
-          if (line1) {
-            tl.from(
-              line1,
-              {
-                xPercent: -35,
-                opacity: 0,
-                duration: MOTION.duration.base,
-                ease: MOTION.ease.expo,
-                clearProps: 'transform,opacity',
-              },
-              0
-            );
-          }
-          if (line2) {
-            tl.from(
-              line2,
-              {
-                xPercent: 35,
-                opacity: 0,
-                duration: MOTION.duration.base,
-                ease: MOTION.ease.expo,
-                clearProps: 'transform,opacity',
-              },
-              0.08
-            );
-          }
-          if (scribble) {
-            const len = scribble.getTotalLength?.() || 240;
-            gsap.set(scribble, { strokeDasharray: len, strokeDashoffset: len });
-            tl.to(
-              scribble,
-              {
-                strokeDashoffset: 0,
-                duration: 0.9,
-                ease: MOTION.ease.inOut,
-              },
-              0.2
-            );
-          }
-          tl.from(
-            meta,
-            {
-              y: 18,
-              opacity: 0,
-              duration: 0.65,
-              stagger: 0.08,
-              ease: MOTION.ease.out,
-              clearProps: 'transform,opacity',
-            },
-            0.25
-          );
-        });
-      });
-
-      // Desktop hover: stagger chars y -8 + arrow nudge
-      mm.add(MOTION.queries.desktop, () => {
-        const cards = Array.from(sectionRef.current?.querySelectorAll('.split-block-card') || []);
-        const cleanups = [];
-
-        cards.forEach((card) => {
-          const title = card.querySelector('.split-block-title');
-          const arrow = card.querySelector('.split-block-arrow');
-          const splitChars = title ? new SplitText(title, { type: 'chars' }) : null;
-
-          const onEnter = () => {
-            if (splitChars?.chars?.length) {
-              gsap.to(splitChars.chars, {
-                y: -8,
-                duration: 0.35,
-                stagger: 0.012,
-                ease: MOTION.ease.out,
-                overwrite: 'auto',
-              });
-            }
-            if (arrow) {
-              gsap.to(arrow, { x: 6, duration: 0.3, ease: MOTION.ease.out, overwrite: 'auto' });
-            }
-          };
-
-          const onLeave = () => {
-            if (splitChars?.chars?.length) {
-              gsap.to(splitChars.chars, {
-                y: 0,
-                duration: 0.35,
-                stagger: 0.01,
-                ease: MOTION.ease.out,
-                overwrite: 'auto',
-              });
-            }
-            if (arrow) {
-              gsap.to(arrow, { x: 0, duration: 0.3, ease: MOTION.ease.out, overwrite: 'auto' });
-            }
-          };
-
-          card.addEventListener('mouseenter', onEnter);
-          card.addEventListener('mouseleave', onLeave);
-          cleanups.push(() => {
-            card.removeEventListener('mouseenter', onEnter);
-            card.removeEventListener('mouseleave', onLeave);
-            splitChars?.revert();
-          });
-        });
-
-        return () => cleanups.forEach((fn) => fn());
-      });
-    },
-    { scope: sectionRef }
-  );
+  useSplitWorkScroll(sectionRef);
 
   return (
-    <section ref={sectionRef} className="split-blocks-section topo-bg" aria-label="Work pathways">
+    <Panel ref={sectionRef} id="split-titles" className="split-blocks-section topo-bg" aria-label="Work pathways">
       <div className="split-stage">
         <div className="split-flank split-flank--left">
           <MediaSlot
@@ -249,6 +96,6 @@ export default function SplitTitleBlocks() {
           />
         </div>
       </div>
-    </section>
+    </Panel>
   );
 }

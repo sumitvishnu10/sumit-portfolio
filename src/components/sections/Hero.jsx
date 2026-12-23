@@ -7,11 +7,10 @@ import { PROFILE } from '../../data/profile';
 import RollingText from '../ui/RollingText';
 import Signature from '../ui/Signature';
 import HeroBlobs from '../ui/HeroBlobs';
+import Panel from '../ui/Panel';
 import HeroSwap from './HeroSwap';
 
 const TAGLINE = 'make it fast, make it beautiful, make it work.';
-const OUT_BAND_TEXT =
-  'BUILT AT HOME — SHIPPED TO REAL CLIENTS — MAKE IT FAST, MAKE IT BEAUTIFUL, MAKE IT WORK — ';
 
 export default function Hero({ preloaderDone = true }) {
   const heroRef = useRef(null);
@@ -32,7 +31,7 @@ export default function Hero({ preloaderDone = true }) {
 
       // Entrance & tagline strip (no floating chips blocking figure)
       mm.add(allowQuery, () => {
-        const split = new SplitText('.hero-wordmark', { type: 'words,chars', mask: 'words' });
+        const split = new SplitText('.hero-word-text', { type: 'words,chars', mask: 'words' });
         const tl = gsap.timeline();
 
         gsap.set(split.chars, { transformPerspective: 900 });
@@ -127,10 +126,10 @@ export default function Hero({ preloaderDone = true }) {
         const sigWrap = heroEl.querySelector('.hero-sign-parallax');
         const wordmarkSpan = MOTION.hero.mouseRangeWordmark * 2;
 
-        const wX = wordmarkWrap ? gsap.quickTo(wordmarkWrap, 'x', { duration: 0.55, ease: MOTION.ease.out }) : null;
-        const wY = wordmarkWrap ? gsap.quickTo(wordmarkWrap, 'y', { duration: 0.55, ease: MOTION.ease.out }) : null;
-        const sX = sigWrap ? gsap.quickTo(sigWrap, 'x', { duration: 0.45, ease: MOTION.ease.out }) : null;
-        const sY = sigWrap ? gsap.quickTo(sigWrap, 'y', { duration: 0.45, ease: MOTION.ease.out }) : null;
+        const wX = wordmarkWrap ? gsap.quickTo(wordmarkWrap, 'x', { duration: 0.75, ease: 'power2.out' }) : null;
+        const wY = wordmarkWrap ? gsap.quickTo(wordmarkWrap, 'y', { duration: 0.75, ease: 'power2.out' }) : null;
+        const sX = sigWrap ? gsap.quickTo(sigWrap, 'x', { duration: 0.65, ease: 'power2.out' }) : null;
+        const sY = sigWrap ? gsap.quickTo(sigWrap, 'y', { duration: 0.65, ease: 'power2.out' }) : null;
 
         let rafId = null;
         let ptrX = 0;
@@ -190,7 +189,7 @@ export default function Hero({ preloaderDone = true }) {
   const taglineLoop = Array.from({ length: 8 }, () => TAGLINE);
 
   return (
-    <section ref={heroRef} id="home" className="lando-hero hero-stage">
+    <Panel ref={heroRef} id="home" className="lando-hero hero-stage">
       {/* Layer 1: Flat #F2F3EB with faint contour lines; blobs disabled via MOTION.toggles.blobs */}
       <div className="hero-backdrop" aria-hidden="true">
         <div className="hero-topo-layer" />
@@ -219,53 +218,39 @@ export default function Hero({ preloaderDone = true }) {
 
       <div className="lando-hero-center">
         <div className="hero-name">
-          <h1 className="hero-wordmark">{PROFILE.wordmark}</h1>
-          <div className="hero-sign">
-            <div className="hero-sign-parallax">
-              <div className="hero-sign-float">
-                <Signature
-                  className="hero-sign-anim"
-                  size="100%"
-                  color="currentColor"
-                  animateOn="none"
-                  rotateEnd={0}
-                />
-              </div>
-            </div>
-          </div>
+          <h1 className="hero-wordmark hero-wordmark--split" aria-label={PROFILE.wordmark}>
+            <span className="hero-word hero-word--left">
+              <span className="hero-word-anchor">
+                <span className="hero-word-text">SUMIT</span>
+                <span className="hero-sign" aria-hidden="true">
+                  <span className="hero-sign-parallax">
+                    <span className="hero-sign-float">
+                      <Signature
+                        className="hero-sign-anim"
+                        size="100%"
+                        color="currentColor"
+                        animateOn="none"
+                        rotateEnd={0}
+                      />
+                    </span>
+                  </span>
+                </span>
+              </span>
+            </span>
+            <span className="hero-word-gap" aria-hidden="true" />
+            <span className="hero-word hero-word--right">
+              <span className="hero-word-text">VISHNU</span>
+            </span>
+          </h1>
         </div>
       </div>
 
-      {/* Hero figure stage + snap-out card wrapper */}
+      {/* Hero figure stage + clean card-shrink container */}
       <div className="hero-out-group">
-        <div className="hero-out-band hero-out-band--behind" aria-hidden="true">
-          <div className="hero-out-band-track hero-out-band-track--behind">
-            <span>{OUT_BAND_TEXT}</span>
-            <span>{OUT_BAND_TEXT}</span>
-          </div>
-        </div>
-
         <div className="hero-portrait-stage">
           <div className="hero-fx-scale">
             <HeroSwap preloaderDone={preloaderDone} />
           </div>
-        </div>
-
-        <div className="hero-out-band hero-out-band--front" aria-hidden="true">
-          <div className="hero-out-band-track hero-out-band-track--front">
-            <span>{OUT_BAND_TEXT}</span>
-            <span>{OUT_BAND_TEXT}</span>
-          </div>
-        </div>
-
-        <div className="hero-out-signature" aria-hidden="true">
-          <Signature
-            className="hero-out-signature-svg"
-            size="100%"
-            color="var(--color-accent)"
-            animateOn="none"
-            rotateEnd={-12}
-          />
         </div>
       </div>
 
@@ -296,6 +281,6 @@ export default function Hero({ preloaderDone = true }) {
           <ArrowDown size={15} className="hero-scroll-arrow" aria-hidden="true" />
         </a>
       </div>
-    </section>
+    </Panel>
   );
 }

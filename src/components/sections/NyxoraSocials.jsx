@@ -4,9 +4,9 @@ import MediaSlot from '../ui/MediaSlot';
 import RollingText from '../ui/RollingText';
 import { FEATURED_PROJECTS } from '../../data/projects';
 import { SOCIAL_LINKS } from '../../config/links';
-import { gsap, useGSAP, MOTION } from '../../config/motion';
 import { useSplitText } from '../../hooks/useSplitText';
 import { useMagnetic } from '../../hooks/useMagnetic';
+import { useNyxoraScroll } from '../../hooks/scroll/useNyxoraScroll';
 
 const FAN_CARDS = [
   { caption: 'NYXORA Studio', subcaption: 'Digital Agency', aspectRatio: '3 / 4', tone: 'night', badge: '01', baseRot: -15, spreadRot: -20, spreadX: -24 },
@@ -33,117 +33,10 @@ export default function NyxoraSocials() {
   useSplitText(sectionRef, '.ns-heading', { start: 'top 85%' });
   useMagnetic(sectionRef, '[data-magnetic]');
 
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-
-      // Mobile & all motion: clean clip-path reveal
-      mm.add(MOTION.queries.allowMotion, () => {
-        const cards = Array.from(sectionRef.current?.querySelectorAll('.ns-fan-card') || []);
-        cards.forEach((card, idx) => {
-          const box = card.querySelector('.media-slot-box');
-          if (!box) return;
-          gsap.fromTo(
-            box,
-            { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.15 },
-            {
-              clipPath: 'inset(0% 0% 0% 0%)',
-              scale: 1,
-              duration: MOTION.duration.base,
-              delay: idx * 0.06,
-              ease: MOTION.ease.expo,
-              clearProps: 'clipPath,transform',
-              scrollTrigger: { trigger: '.ns-fan-stage', start: 'top 84%', once: true },
-            }
-          );
-        });
-      });
-
-      // Desktop: Fanned hand of cards (-18..18deg) that spreads apart on scroll & hover
-      mm.add(MOTION.queries.desktop, () => {
-        const cards = Array.from(sectionRef.current?.querySelectorAll('.ns-fan-card') || []);
-        const stage = sectionRef.current?.querySelector('.ns-fan-stage');
-        if (!cards.length || !stage) return;
-
-        cards.forEach((card, idx) => {
-          const spec = FAN_CARDS[idx];
-          gsap.fromTo(
-            card,
-            { rotation: spec.baseRot * 0.45, x: 0 },
-            {
-              rotation: spec.spreadRot,
-              x: spec.spreadX,
-              ease: MOTION.ease.scrub,
-              scrollTrigger: {
-                trigger: stage,
-                start: 'top 85%',
-                end: 'bottom 35%',
-                scrub: true,
-              },
-            }
-          );
-        });
-
-        const cleanups = [];
-        cards.forEach((card, idx) => {
-          const onEnter = () => {
-            cards.forEach((other, oIdx) => {
-              const offset = oIdx < idx ? -22 : oIdx > idx ? 22 : 0;
-              gsap.to(other, {
-                x: FAN_CARDS[oIdx].spreadX + offset,
-                y: other === card ? -28 : 0,
-                scale: other === card ? 1.07 : 0.96,
-                opacity: other === card ? 1 : 0.65,
-                duration: 0.38,
-                ease: MOTION.ease.out,
-                overwrite: 'auto',
-              });
-            });
-          };
-
-          const onLeave = () => {
-            cards.forEach((other, oIdx) => {
-              gsap.to(other, {
-                x: FAN_CARDS[oIdx].spreadX,
-                y: 0,
-                scale: 1,
-                opacity: 1,
-                duration: 0.38,
-                ease: MOTION.ease.out,
-                overwrite: 'auto',
-              });
-            });
-          };
-
-          card.addEventListener('mouseenter', onEnter);
-          card.addEventListener('mouseleave', onLeave);
-          cleanups.push(() => {
-            card.removeEventListener('mouseenter', onEnter);
-            card.removeEventListener('mouseleave', onLeave);
-          });
-        });
-
-        return () => {
-          cleanups.forEach((fn) => fn());
-          gsap.set(cards, { clearProps: 'transform,opacity' });
-        };
-      });
-
-      mm.add(MOTION.queries.reduced, () => {
-        gsap.from('.ns-fan-card', {
-          opacity: 0,
-          duration: MOTION.duration.fast,
-          ease: MOTION.ease.gentle,
-          clearProps: 'opacity',
-          scrollTrigger: { trigger: '.ns-fan-stage', start: 'top 85%', once: true },
-        });
-      });
-    },
-    { scope: sectionRef }
-  );
+  useNyxoraScroll(sectionRef, FAN_CARDS);
 
   return (
-    <section ref={sectionRef} id="nyxora" className="ns-section topo-bg">
+    <section ref={sectionRef} id="nyxora" className="ns-section panel topo-bg">
       <div className="section-container">
         <div className="ns-header">
           <div>

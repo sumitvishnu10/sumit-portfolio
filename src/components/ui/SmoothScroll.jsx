@@ -5,6 +5,7 @@ import {
   useGSAP,
   ScrollTrigger,
   MOTION,
+  getQuery,
   setLenisInstance,
 } from '../../config/motion';
 
@@ -23,10 +24,11 @@ export default function SmoothScroll({ children }) {
       if (!MOTION.toggles.smoothScroll) return;
       const mm = gsap.matchMedia();
 
-      mm.add(MOTION.queries.desktop, () => {
+      mm.add(getQuery('desktop'), () => {
         const lenis = new Lenis({
+          lerp: MOTION.distances.lenisLerp,
           duration: MOTION.distances.lenisDuration,
-          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
           smoothWheel: true,
         });
 

@@ -32,6 +32,7 @@ export function getLenisInstance() {
 export const MOTION = {
   duration: {
     fast: 0.45,
+    reducedFade: 0.4,
     base: 0.95,
     slow: 1.2,
     wipe: 0.9,
@@ -100,7 +101,8 @@ export const MOTION = {
     skewMax: 4,
     headerHideThreshold: 40,
     backToTopThreshold: 600,
-    lenisDuration: 1.15,
+    lenisLerp: 0.09,
+    lenisDuration: 1.2,
   },
   preloader: {
     counterDuration: 1.6,
@@ -117,71 +119,91 @@ export const MOTION = {
     mouseRangeBlobs: 18,
   },
   heroSwap: {
-    introDuration: 0.6,
-    introHoldFace: 0.4,
-    wrapDuration: 0.7,
-    smokeDuration: 1.0,
-    holdFace: 2.0,
-    holdMask: 1.2,
-    easeWrap: 'power1.inOut',
-    easeSmoke: 'power1.inOut',
-    eyeGlowDuration: 1.6,
-    eyeGlowBoost: 0.08,
+    wrapDuration: 0.58,
+    smokeDuration: 0.68,
+    styleBlendDuration: 0.18,
+    easeWrap: 'power2.out',
+    easeSmoke: 'power2.out',
+    idleGiggleDeg: 1.2,
+    idleGiggleY: 1.8,
+    idleGiggleDuration: 3.1,
+    eyeGlowDuration: 2.0,
+    eyeGlowBoost: 0.085,
     eyeLeft: [0.4478, 0.3698],
     eyeRight: [0.5583, 0.3721],
-    stripCount: 9,
-    stripAngleA: -24,
-    stripAngleB: 18,
-    chestPivot: [0.5, 0.62],
-    stripEdgeNoiseAmp: 0.03,
-    stripTipWidth: 0.03,
-    torsoFillRange: [0.3, 0.75],
-    headFillRange: [0.55, 1.0],
-    clothFlutterAmp: 0.015,
-    smokeColor: [0.62, 0.62, 0.6],
-    smokeAlpha: 0.55,
-    smokeEdgeWidth: 0.12,
-    smokeDisplaceAmp: 0.05,
+    smokeColor: [0.52, 0.53, 0.50],
+    smokeAlpha: 0.65,
+    smokeEdgeWidth: 0.21,
+    smokeDisplaceAmp: 0.055,
     ribbonsDesktop: 7,
     ribbonsMobile: 4,
-    ribbonWidthMin: 40,
-    ribbonWidthMax: 90,
-    ribbonLenMin: 300,
+    smokePuffsDesktop: 14,
+    smokePuffsMobile: 7,
+    particlesDesktop: 24,
+    particlesMobile: 10,
+    ribbonWidthMin: 44,
+    ribbonWidthMax: 96,
+    ribbonLenMin: 310,
     ribbonLenMax: 500,
-    ribbonDurMin: 0.7,
-    ribbonDurMax: 0.9,
-    ribbonStagger: 0.05,
-    ribbonBlurPx: 2,
-    dprMaxDesktop: 2,
-    dprMaxMobile: 1.5,
+    ribbonDurMin: 0.46,
+    ribbonDurMax: 0.66,
+    ribbonStagger: 0.022,
+    dprMaxDesktop: 2.25,
+    dprMaxMobile: 1.85,
     visibilityThreshold: 0.3,
-    reducedFadeDuration: 0.8,
-    reducedInterval: 6,
   },
   heroOut: {
-    duration: 1.8,
+    duration: 0.6,
     cardClipStart: 'inset(0% 0% 0% 0% round 0px)',
-    cardClipDesktop: 'inset(14vh 31vw 14vh 31vw round 14px)',
-    cardClipMobile: 'inset(10vh 12vw 10vh 12vw round 14px)',
-    innerScaleEnd: 0.85,
-    wordmarkScaleEnd: 1.1,
+    cardClipDesktop: 'inset(12vh 29vw 14vh 29vw round 16px)',
+    cardClipMobile: 'inset(10vh 10vw 14vh 10vw round 16px)',
+    innerScaleEnd: 0.88,
+    figureDriftYPercent: -8,
+    figureScaleEnd: 1.06,
+    wordSplitXPercent: 40,
+    topoParallaxYPercent: 22,
+    scrollCueFadeProgress: 0.05,
+    wordmarkScaleEnd: 1.08,
     bgColors: {
       start: '#F2F3EB',
-      mid: '#8D8F88',
       end: '#1E212B',
     },
-    shrinkStart: 0,
-    shrinkDuration: 0.6,
-    bgMorphStart: 0.1,
-    bgMorphDuration: 0.8,
-    bandStart: 0.3,
-    bandDuration: 0.9,
-    signatureStart: 0.4,
-    signatureDuration: 0.9,
-    exitStart: 1.1,
-    exitDuration: 0.7,
-    reducedDuration: 0.4,
-    observerTolerance: 10,
+  },
+  message: {
+    statementOpacityFrom: 0.15,
+    cardScrubY: 120,
+    cardScrubRotate: 4,
+    cardScrubStagger: 0.1,
+    numberParallaxYPercent: 18,
+    rowTwoXPercentEnd: -20,
+    rowTwoAltY: 12,
+  },
+  selectedWork: {
+    titleSlideXPercent: 40,
+    flankRiseY: 56,
+    flankStagger: 0.14,
+  },
+  hallOfFame: {
+    activeScale: 1.04,
+    inactiveOpacity: 0.7,
+    headingParallaxXPercent: 12,
+  },
+  nyxora: {
+    tileStagger: 0.07,
+    tileInnerScaleFrom: 1.1,
+    tileParallaxYPercent: 10,
+  },
+  footer: {
+    parallaxYPercent: 8,
+  },
+  snap: {
+    durationMin: 0.25,
+    durationMax: 0.7,
+    delay: 0.05,
+    ease: 'power2.inOut',
+    scrollToDuration: 1.2,
+    scrollToEase: 'power3.inOut',
+    mobileProximity: 0.22,
   },
   signature: {
     duration: 1.6,
@@ -233,14 +255,35 @@ export function shouldReduceMotion() {
   return window.matchMedia(MOTION.queries.reduced).matches;
 }
 
+export function getQuery(key) {
+  const forced = isFxForced();
+  if (key === 'desktop' || key === 'full') {
+    return forced
+      ? '(min-width: 1024px) and (hover: hover) and (pointer: fine)'
+      : MOTION.queries.desktop;
+  }
+  if (key === 'mobile' || key === 'lite') {
+    return forced ? '(max-width: 1023px), (hover: none)' : MOTION.queries.mobile;
+  }
+  if (key === 'allowMotion') {
+    return forced ? '(min-width: 0px)' : MOTION.queries.allowMotion;
+  }
+  if (key === 'reduced' || key === 'reducedMotion') {
+    return forced ? '(max-width: 0px)' : MOTION.queries.reduced;
+  }
+  return MOTION.queries[key] || MOTION.queries.allowMotion;
+}
+
 export function refreshScrollTriggers() {
   requestAnimationFrame(() => {
     ScrollTrigger.refresh();
   });
 }
 
-export function scrollToTarget(target, offset = 0) {
-  const reduced = window.matchMedia(MOTION.queries.reduced).matches;
+export function scrollToTarget(target, offset = 0, options = {}) {
+  const reduced = shouldReduceMotion();
+  const duration = options.duration ?? MOTION.snap.scrollToDuration;
+  const ease = options.ease ?? MOTION.snap.scrollToEase;
 
   if (typeof target === 'number') {
     if (reduced) {
@@ -248,13 +291,18 @@ export function scrollToTarget(target, offset = 0) {
       return;
     }
     if (activeLenis) {
-      activeLenis.scrollTo(target, { duration: MOTION.duration.base });
+      activeLenis.scrollTo(target, {
+        duration,
+        easing: (t) => 1 - Math.pow(1 - t, 3),
+        onComplete: options.onComplete,
+      });
       return;
     }
     gsap.to(window, {
       scrollTo: { y: target, autoKill: true },
-      duration: MOTION.duration.base,
-      ease: MOTION.ease.out,
+      duration,
+      ease,
+      onComplete: options.onComplete,
     });
     return;
   }
@@ -271,14 +319,20 @@ export function scrollToTarget(target, offset = 0) {
   }
 
   if (activeLenis) {
-    activeLenis.scrollTo(el, { offset: -offset, duration: MOTION.duration.base });
+    activeLenis.scrollTo(el, {
+      offset: -offset,
+      duration,
+      easing: (t) => 1 - Math.pow(1 - t, 3),
+      onComplete: options.onComplete,
+    });
     return;
   }
 
   gsap.to(window, {
     scrollTo: { y: el, offsetY: offset, autoKill: true },
-    duration: MOTION.duration.base,
-    ease: MOTION.ease.out,
+    duration,
+    ease,
+    onComplete: options.onComplete,
   });
 }
 
