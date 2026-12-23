@@ -97,17 +97,23 @@ export function useMessageScroll(wrapRef) {
 
           // Accent words color shift (--muted -> --accent) + left-to-right underline draw
           accentWords.forEach((word, idx) => {
-            const at = 0.16 + idx * 0.14;
+            const at = 0.14 + idx * 0.13;
             pinTl.fromTo(
               word,
               { color: THEME_TOKENS.dark['--muted'], '--underline-scale': 0 },
               {
                 color: THEME_TOKENS.dark['--accent'],
                 '--underline-scale': 1,
-                duration: 0.14,
+                duration: 0.13,
                 ease: 'power2.out',
               },
               at
+            );
+            // Darken accent words subtly on the light phase so contrast stays crisp on #F2F3EB
+            pinTl.to(
+              word,
+              { color: '#263B2B', duration: 0.2, ease: 'none' },
+              0.62
             );
           });
 
@@ -145,7 +151,7 @@ export function useMessageScroll(wrapRef) {
                 duration: 0.3,
                 ease: 'none',
               },
-              0.52
+              0.56
             );
 
           // Sync CSS variables on body seamlessly as statement shifts from dark -> light
@@ -159,7 +165,7 @@ export function useMessageScroll(wrapRef) {
               duration: 0.3,
               ease: 'none',
             },
-            0.52
+            0.56
           );
 
           // Two giant opposite-direction marquee bands scrubbed through pin
@@ -180,17 +186,17 @@ export function useMessageScroll(wrapRef) {
             );
           }
 
-          // Statement translates up and fades as the next block arrives
+          // Statement translates up and fades cleanly right at the tail of the pin
           if (innerEl) {
             pinTl.to(
               innerEl,
               {
                 yPercent: scfg.exitYPercent,
                 opacity: 0,
-                duration: 0.22,
+                duration: 0.14,
                 ease: 'power2.in',
               },
-              0.78
+              0.86
             );
           }
 

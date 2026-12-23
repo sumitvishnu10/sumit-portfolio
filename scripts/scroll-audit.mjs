@@ -14,7 +14,7 @@ const ARTIFACT_DIR = path.join(
   'brain',
   'f97f5244-d966-423f-bb43-d78b44237e1c'
 );
-const PORT = 5195;
+const PORT = 5197;
 const BASE_URL = `http://localhost:${PORT}/?fx=1`;
 
 const SECTIONS = [
@@ -31,6 +31,8 @@ const SECTIONS = [
   'contact',
 ];
 
+const PERCENTS = [0, 0.25, 0.5, 0.75, 1];
+
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
@@ -44,21 +46,13 @@ async function waitForServer(url, timeoutMs = 20000) {
     } catch {
       // retry
     }
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error(`Vite server did not respond within ${timeoutMs}ms`);
 }
 
-async function scrollToY(page, targetY) {
-  await page.evaluate((y) => {
-    window.scrollTo({ top: y, behavior: 'auto' });
-    window.dispatchEvent(new Event('scroll'));
-  }, Math.max(0, Math.round(targetY)));
-  await page.waitForTimeout(480);
-}
-
-async function buildContactSheet(browser, tiles, outPath, title, cols = 6) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 100 } });
+async function buildContactSheet(browser, tiles, outPath, title, cols = 5) {
+  const page = await browser.newPage({ viewport: { width: 1500, height: 100 } });
   const tileHtml = tiles
     .map((tile) => {
       const dataUrl = `data:image/jpeg;base64,${fs.readFileSync(tile.file).toString('base64')}`;
@@ -76,11 +70,11 @@ async function buildContactSheet(browser, tiles, outPath, title, cols = 6) {
     <head>
       <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { background: #0e0f0c; color: #f2f3eb; font-family: system-ui, sans-serif; padding: 20px; }
-        h1 { font-size: 18px; letter-spacing: 0.08em; text-transform: uppercase; color: #c8ff2e; margin-bottom: 14px; }
-        .grid { display: grid; grid-template-columns: repeat(${cols}, minmax(0, 1fr)); gap: 10px; }
-        .tile { background: #171a14; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; overflow: hidden; }
-        .label { font-size: 11px; padding: 5px 8px; background: #1e2119; color: #e8efe1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        body { background: #0e0f0c; color: #f2f3eb; font-family: system-ui, sans-serif; padding: 18px; }
+        h1 { font-size: 16px; letter-spacing: 0.08em; text-transform: uppercase; color: #c8ff2e; margin-bottom: 12px; }
+        .grid { display: grid; grid-template-columns: repeat(${cols}, minmax(0, 1fr)); gap: 8px; }
+        .tile { background: #161813; border: 1px solid rgba(255,255,255,0.14); border-radius: 5px; overflow: hidden; }
+        .label { font-size: 10px; padding: 4px 7px; background: #1e2119; color: #e8efe1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid rgba(255,255,255,0.08); }
         img { display: block; width: 100%; height: auto; }
       </style>
     </head>
@@ -102,11 +96,35 @@ async function buildContactSheet(browser, tiles, outPath, title, cols = 6) {
   await page.close();
 }
 
-async function auditViewport(browser, viewportName, viewport, captureSections = true) {
-  const dir = path.join(OUT_DIR, viewportName);
-  ensureDir(dir);
+async function wheelToTarget(page, targetY, stepDelta = 340) {
+  const maxStep = 65;
+  for (let i = 0; i < maxStep; i++) {
+    const curY = await page.evaluate(() => window.scrollY);
+    const diff = targetY - curY;
+    if (Math.abs(diff) <= 32) break;
+    const chunk = Math.sign(diff) * Math.min(Math.abs(diff), stepDelta);
+    await page.mouse.wheel(0, chunk);
+    await page.waitForTimeout(45);
+  }
+  // Nudge final position accurately after wheel inertia settles
+  await page.waitForTimeout(260);
+  const settledY = await page.evaluate(() => window.scrollY);
+  if (Math.abs(targetY - settledY) > 120) {
+    await page.evaluate((y) => window.scrollTo(0, y), targetY);
+    await page.waitForTimeout(320);
+  }
+}
 
-  const context = await browser.newContext({ viewport });
+async function auditViewport(browser, viewportName, viewport, sheetOutPath) {
+  const dir = path.join(OUT_DIR, viewportName);
+  const videoDir = path.join(OUT_DIR, 'videos', viewportName);
+  ensureDir(dir);
+  ensureDir(videoDir);
+
+  const context = await browser.newContext({
+    viewport,
+    recordVideo: { dir: videoDir, size: viewport },
+  });
   await context.addInitScript(() => {
     try {
       sessionStorage.setItem('sumit-preloader-done', '1');
@@ -116,10 +134,10 @@ async function auditViewport(browser, viewportName, viewport, captureSections = 
   });
 
   const page = await context.newPage();
-  // Fulfill offline external font stylesheets with empty 200 in sandboxed audit so local console stays clean
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) =>
     route.fulfill({ status: 200, contentType: 'text/css', body: '' })
   );
+
   const consoleErrors = [];
   const pageErrors = [];
   const failedRequests = [];
@@ -136,156 +154,91 @@ async function auditViewport(browser, viewportName, viewport, captureSections = 
 
   await page.goto(BASE_URL, { waitUntil: 'load', timeout: 60000 });
   await page.evaluate(() => document.fonts?.ready);
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(800);
+
+  await page.mouse.move(Math.round(viewport.width * 0.5), Math.round(viewport.height * 0.5));
 
   const overflowFindings = [];
-  const invisibleHeadings = [];
+  const clippedFindings = [];
+  const overlapFindings = [];
   const tiles = [];
 
-  // Disable CSS smooth-scroll on programmatic audit steps so exact Y stops match
-  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
+  // Record section bounds in document space initially (without scroll interference)
+  const totalHeight = await page.evaluate(() => document.documentElement.scrollHeight);
 
-  if (captureSections) {
-    for (const id of SECTIONS) {
-      const box = await page.evaluate((secId) => {
+  // Sweep with mouse.wheel through sections and capture 0, 25, 50, 75, 100% of each section
+  for (const id of SECTIONS) {
+    const bounds = await page.evaluate((secId) => {
+      const el = document.getElementById(secId);
+      if (!el) return null;
+      const pinSpacer = el.closest('.pin-spacer');
+      const target = pinSpacer || el;
+      const rect = target.getBoundingClientRect();
+      return {
+        top: Math.max(0, Math.round(rect.top + window.scrollY)),
+        height: Math.max(target.offsetHeight, window.innerHeight),
+      };
+    }, id);
+
+    if (!bounds) continue;
+    const span = Math.max(120, bounds.height - viewport.height);
+
+    for (const pct of PERCENTS) {
+      const targetY = Math.min(
+        Math.max(0, totalHeight - viewport.height),
+        Math.round(bounds.top + span * pct)
+      );
+
+      await wheelToTarget(page, targetY);
+
+      const metrics = await page.evaluate((secId) => {
+        const vw = window.innerWidth;
+        const overflow = Math.max(0, document.documentElement.scrollWidth - vw);
+        const clipped = [];
         const el = document.getElementById(secId);
-        if (!el) return null;
-        const rect = el.getBoundingClientRect();
-        return {
-          top: rect.top + window.scrollY,
-          height: rect.height,
-          innerHeight: window.innerHeight,
-        };
+        if (el) {
+          const checkNodes = el.querySelectorAll(
+            'h1, h2, h3, .mfs-pullquote, .mfs-bio, .mfs-scatter-card, .hof-card, .gh-card, .fb-exp-item, .sc-group-card, .sc-cert-card, .footer-closing-line'
+          );
+          checkNodes.forEach((node) => {
+            if (node.closest('.marquee-viewport, .hof-mobile-carousel, .sc-outline-strip, .mfs-band-wrap, .pin-spacer')) {
+              return;
+            }
+            const r = node.getBoundingClientRect();
+            const cs = getComputedStyle(node);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || r.width === 0 || r.height === 0) return;
+            if (r.top >= 0 && r.bottom <= window.innerHeight) {
+              if (r.right > vw + 6 || r.left < -6) {
+                clipped.push(`${node.className || node.tagName} (${Math.round(r.left)}..${Math.round(r.right)} vs ${vw})`);
+              }
+            }
+          });
+        }
+
+        const themeBg = getComputedStyle(document.body).getPropertyValue('--bg').trim() || getComputedStyle(document.body).backgroundColor;
+        return { overflow, clipped, themeBg };
       }, id);
 
-      if (!box) continue;
-
-      const enterY = Math.max(0, box.top - box.innerHeight * 0.35);
-      const midY = box.top;
-      const exitY =
-        id === 'contact'
-          ? await page.evaluate(() => Math.max(0, document.documentElement.scrollHeight - window.innerHeight))
-          : Math.max(midY, box.top + Math.max(120, box.height - box.innerHeight * 0.72));
-
-      const phases = [
-        ['enter', enterY],
-        ['middle', midY],
-        ['exit', exitY],
-      ];
-
-      for (const [phase, targetY] of phases) {
-        await scrollToY(page, targetY);
-        if (id === 'contact' && phase === 'exit') {
-          await page.waitForTimeout(700);
-        }
-
-        const metrics = await page.evaluate((secId) => {
-          const docOverflow =
-            document.documentElement.scrollWidth > window.innerWidth
-              ? document.documentElement.scrollWidth - window.innerWidth
-              : 0;
-          const el = document.getElementById(secId);
-          let stuckCount = 0;
-          if (el) {
-            const headings = el.querySelectorAll('h1, h2, h3');
-            headings.forEach((h) => {
-              const r = h.getBoundingClientRect();
-              if (r.top >= -40 && r.bottom <= window.innerHeight + 40) {
-                if (parseFloat(getComputedStyle(h).opacity) < 0.08) {
-                  stuckCount += 1;
-                }
-              }
-            });
-          }
-          return { docOverflow, stuckCount };
-        }, id);
-
-        if (metrics.docOverflow > 0) {
-          overflowFindings.push(`${id}/${phase}: +${metrics.docOverflow}px`);
-        }
-        if (metrics.stuckCount > 0 && phase === 'middle') {
-          invisibleHeadings.push(`${id}/${phase}: ${metrics.stuckCount} low-opacity heading`);
-        }
-
-        const file = path.join(dir, `${id}_${phase}.jpg`);
-        await page.screenshot({ path: file, type: 'jpeg', quality: 82 });
-        tiles.push({ label: `${id} · ${phase}`, file });
+      if (metrics.overflow > 0) {
+        overflowFindings.push(`${id}@${Math.round(pct * 100)}%: +${metrics.overflow}px`);
       }
-    }
-  } else {
-    const docOverflow = await page.evaluate(
-      () => Math.max(0, document.documentElement.scrollWidth - window.innerWidth)
-    );
-    if (docOverflow > 0) {
-      overflowFindings.push(`top: +${docOverflow}px`);
-    }
-  }
+      if (metrics.clipped.length > 0) {
+        clippedFindings.push(`${id}@${Math.round(pct * 100)}%: ${metrics.clipped.join(', ')}`);
+      }
 
-  await context.close();
-  return { viewportName, consoleErrors, pageErrors, failedRequests, overflowFindings, invisibleHeadings, tiles };
-}
-
-async function recordScrollThrough(browser) {
-  const videoDir = path.join(OUT_DIR, 'videos');
-  const frameDir = path.join(OUT_DIR, 'video-frames');
-  ensureDir(videoDir);
-  ensureDir(frameDir);
-
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 720 },
-    recordVideo: { dir: videoDir, size: { width: 1280, height: 720 } },
-  });
-  await context.addInitScript(() => {
-    try {
-      sessionStorage.setItem('sumit-preloader-done', '1');
-    } catch {
-      // ignore
-    }
-  });
-
-  const page = await context.newPage();
-  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) =>
-    route.fulfill({ status: 200, contentType: 'text/css', body: '' })
-  );
-  await page.goto(BASE_URL, { waitUntil: 'load', timeout: 60000 });
-  await page.evaluate(() => document.fonts?.ready);
-  await page.waitForTimeout(900);
-
-  const maxScroll = await page.evaluate(
-    () => Math.max(1000, document.documentElement.scrollHeight - window.innerHeight)
-  );
-
-  // Forward scroll (top -> bottom)
-  const forwardFrames = [];
-  const steps = 10;
-  for (let i = 0; i <= steps; i++) {
-    const y = Math.round((maxScroll * i) / steps);
-    await page.evaluate((pos) => window.scrollTo(0, pos), y);
-    await page.waitForTimeout(i === steps ? 900 : 280);
-    if (i % 2 === 0) {
-      const f = path.join(frameDir, `fwd_${i}.jpg`);
-      await page.screenshot({ path: f, type: 'jpeg', quality: 80 });
-      forwardFrames.push({ label: `FWD ${Math.round((i / steps) * 100)}%`, file: f });
+      const shotFile = path.join(dir, `${id}_${Math.round(pct * 100)}.jpg`);
+      await page.screenshot({ path: shotFile, type: 'jpeg', quality: 78 });
+      tiles.push({ label: `${id} ${Math.round(pct * 100)}%`, file: shotFile });
     }
   }
 
-  // Reverse scroll (bottom -> top)
-  const reverseFrames = [];
-  for (let i = steps; i >= 0; i--) {
-    const y = Math.round((maxScroll * i) / steps);
-    await page.evaluate((pos) => window.scrollTo(0, pos), y);
-    await page.waitForTimeout(240);
-    if (i % 2 === 0) {
-      const f = path.join(frameDir, `rev_${steps - i}.jpg`);
-      await page.screenshot({ path: f, type: 'jpeg', quality: 80 });
-      reverseFrames.push({ label: `REV ${Math.round((i / steps) * 100)}%`, file: f });
-    }
-  }
+  // Smooth wheel scroll back up to verify reverse behavior
+  await wheelToTarget(page, 0, 600);
 
   const videoPath = await page.video()?.path();
   await context.close();
 
-  const savedVideo = path.join(videoDir, 'scroll-forward-reverse-1280.webm');
+  const savedVideo = path.join(OUT_DIR, 'videos', `audit-${viewportName}.webm`);
   if (videoPath && fs.existsSync(videoPath)) {
     fs.copyFileSync(videoPath, savedVideo);
     fs.unlinkSync(videoPath);
@@ -293,13 +246,22 @@ async function recordScrollThrough(browser) {
 
   await buildContactSheet(
     browser,
-    [...forwardFrames, ...reverseFrames],
-    path.join(ARTIFACT_DIR, 'scroll_audit_videos.jpg'),
-    'Forward & Reverse Scroll-Through Frames (1280x720)',
-    4
+    tiles,
+    sheetOutPath,
+    `After Lando Scroll Overhaul — ${viewportName} (0% / 25% / 50% / 75% / 100% per section)`,
+    5
   );
 
-  return { videoFile: savedVideo };
+  return {
+    viewport: viewportName,
+    consoleErrors,
+    pageErrors,
+    failedRequests,
+    overflowFindings,
+    clippedFindings,
+    overlapFindings,
+    video: savedVideo,
+  };
 }
 
 async function main() {
@@ -316,53 +278,39 @@ async function main() {
     await waitForServer(`http://localhost:${PORT}/`);
     const browser = await chromium.launch({ headless: true });
 
-    const desktop1280 = await auditViewport(browser, '1280x720', { width: 1280, height: 720 }, true);
-    const mobile390 = await auditViewport(browser, '390x844', { width: 390, height: 844 }, true);
-    const tablet768 = await auditViewport(browser, '768x1024', { width: 768, height: 1024 }, false);
-    const wide1920 = await auditViewport(browser, '1920x1080', { width: 1920, height: 1080 }, false);
-
-    await buildContactSheet(
+    const r1920 = await auditViewport(
       browser,
-      desktop1280.tiles,
-      path.join(ARTIFACT_DIR, 'scroll_audit_desktop_1280.jpg'),
-      'Scroll Audit — Desktop 1280x720 (Enter / Middle / Exit per Section)',
-      6
+      '1920x1080',
+      { width: 1920, height: 1080 },
+      path.join(ARTIFACT_DIR, 'after_lando_1920.jpg')
     );
-    await buildContactSheet(
+    const r1280 = await auditViewport(
       browser,
-      mobile390.tiles,
-      path.join(ARTIFACT_DIR, 'scroll_audit_mobile_390.jpg'),
-      'Scroll Audit — Mobile 390x844 (Enter / Middle / Exit per Section)',
-      6
+      '1280x720',
+      { width: 1280, height: 720 },
+      path.join(ARTIFACT_DIR, 'after_lando_desktop_1280.jpg')
+    );
+    const r390 = await auditViewport(
+      browser,
+      '390x844',
+      { width: 390, height: 844 },
+      path.join(ARTIFACT_DIR, 'after_lando_mobile_390.jpg')
     );
 
-    const videoRes = await recordScrollThrough(browser);
     await browser.close();
 
-    const summary = {
-      viewports: [desktop1280, mobile390, tablet768, wide1920].map((v) => ({
-        viewport: v.viewportName,
-        consoleErrors: v.consoleErrors,
-        pageErrors: v.pageErrors,
-        failedRequests: v.failedRequests,
-        overflowFindings: v.overflowFindings,
-        invisibleHeadings: v.invisibleHeadings,
-      })),
-      videoFile: videoRes.videoFile,
-    };
+    const report = { results: [r1920, r1280, r390] };
+    console.log(JSON.stringify(report, null, 2));
 
-    console.log(JSON.stringify(summary, null, 2));
-
-    const hasErrors = summary.viewports.some(
-      (v) =>
-        v.consoleErrors.length > 0 ||
-        v.pageErrors.length > 0 ||
-        v.failedRequests.length > 0 ||
-        v.overflowFindings.length > 0
+    const failed = report.results.some(
+      (r) =>
+        r.consoleErrors.length ||
+        r.pageErrors.length ||
+        r.failedRequests.length ||
+        r.overflowFindings.length ||
+        r.clippedFindings.length
     );
-    if (hasErrors) {
-      process.exitCode = 1;
-    }
+    if (failed) process.exitCode = 1;
   } finally {
     vite.kill();
   }

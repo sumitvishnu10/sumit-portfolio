@@ -2,7 +2,6 @@ import {
   gsap,
   useGSAP,
   ScrollTrigger,
-  SplitText,
   MOTION,
   getQuery,
 } from '../../config/motion';
@@ -220,34 +219,15 @@ export function useSplitWorkScroll(sectionRef) {
             cards.forEach((card) => {
               const title = card.querySelector('.split-block-title');
               const arrow = card.querySelector('.split-block-arrow');
-              const splitChars = title ? new SplitText(title, { type: 'chars' }) : null;
 
               const onEnter = () => {
-                if (arrow) {
-                  gsap.to(arrow, { x: 6, duration: 0.28, ease: MOTION.ease.out });
-                }
-                if (splitChars?.chars?.length) {
-                  gsap.to(splitChars.chars, {
-                    y: -4,
-                    stagger: { amount: 0.16, from: 'start' },
-                    duration: 0.28,
-                    ease: MOTION.ease.out,
-                  });
-                }
+                if (arrow) gsap.to(arrow, { x: 6, duration: 0.28, ease: MOTION.ease.out });
+                if (title) gsap.to(title, { y: -4, duration: 0.28, ease: MOTION.ease.out });
               };
 
               const onLeave = () => {
-                if (arrow) {
-                  gsap.to(arrow, { x: 0, duration: 0.28, ease: MOTION.ease.out });
-                }
-                if (splitChars?.chars?.length) {
-                  gsap.to(splitChars.chars, {
-                    y: 0,
-                    stagger: { amount: 0.12, from: 'end' },
-                    duration: 0.28,
-                    ease: MOTION.ease.out,
-                  });
-                }
+                if (arrow) gsap.to(arrow, { x: 0, duration: 0.28, ease: MOTION.ease.out });
+                if (title) gsap.to(title, { y: 0, duration: 0.28, ease: MOTION.ease.out });
               };
 
               card.addEventListener('mouseenter', onEnter);
@@ -255,7 +235,6 @@ export function useSplitWorkScroll(sectionRef) {
               hoverCleanups.push(() => {
                 card.removeEventListener('mouseenter', onEnter);
                 card.removeEventListener('mouseleave', onLeave);
-                splitChars?.revert();
               });
             });
           }
