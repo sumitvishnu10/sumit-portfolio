@@ -1670,16 +1670,18 @@ div[id='certifications'] {
 }
 
 /* =========================================
-   4. SPLIT TITLES GIANT + FLANKING MEDIASLOTS (LIGHT TOPO)
+   4. SPLIT TITLES GIANT + FLANKING MEDIASLOTS (12-COL GRID)
    ========================================= */
 .split-blocks-section {
+  position: relative;
+  z-index: 1;
   min-height: 100svh;
   display: flex;
   align-items: center;
-  padding: clamp(5rem, 10vh, 8rem) var(--gutter) clamp(6rem, 11vh, 9rem);
+  padding: clamp(5rem, 9vh, 7.5rem) var(--gutter) clamp(6rem, 11vh, 9rem);
   overflow: hidden;
   border-top: 2px solid var(--color-dark);
-  border-bottom: 2px solid var(--color-dark);
+  background-color: var(--bg);
 }
 
 .split-stage {
@@ -1689,7 +1691,8 @@ div[id='certifications'] {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: clamp(1rem, 2vw, 2rem);
-  align-items: stretch;
+  align-items: center;
+  will-change: transform, opacity;
 }
 
 .split-flank {
@@ -1697,6 +1700,7 @@ div[id='certifications'] {
   min-width: 0;
   display: flex;
   align-items: center;
+  will-change: transform, opacity;
 }
 
 .split-flank--left {
@@ -1713,18 +1717,19 @@ div[id='certifications'] {
 
 .split-flank .media-slot-box {
   height: 100%;
-  min-height: clamp(280px, 44svh, 460px);
+  min-height: clamp(270px, 44svh, 460px);
   aspect-ratio: 3 / 4;
 }
 
 .split-blocks-grid {
+  position: relative;
+  z-index: 2;
   grid-column: 4 / span 6;
   min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(1.25rem, 2.2vw, 2.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2.25rem, 5svh, 3.8rem);
   align-self: center;
-  align-items: stretch;
 }
 
 .split-block-card {
@@ -1732,16 +1737,20 @@ div[id='certifications'] {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 1.15rem;
-  padding: 1.25rem 0;
+  gap: 0.9rem;
+  padding: 0.5rem 1.25rem;
+}
+
+.split-block-card--right {
+  align-items: flex-end;
+  text-align: right;
 }
 
 .split-block-title {
   display: flex;
   flex-direction: column;
   font-family: var(--font-display);
-  font-size: clamp(2.35rem, 4.1vw, 5.1rem);
+  font-size: clamp(2.5rem, 5.2vw, 6.2rem);
   font-weight: 700;
   line-height: 0.88;
   letter-spacing: -0.03em;
@@ -1749,26 +1758,37 @@ div[id='certifications'] {
   text-transform: uppercase;
 }
 
+.split-line-1,
+.split-line-2 {
+  display: block;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+.split-first-word {
+  position: relative;
+  display: inline-block;
+}
+
 .split-block-accent {
   position: relative;
   display: inline-block;
-  align-self: flex-start;
-  padding-bottom: 0.35rem;
+  padding-bottom: 0.1rem;
 }
 
 .split-scribble-svg {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 16px;
-  color: var(--color-accent);
+  left: -4%;
+  bottom: -0.06em;
+  width: 108%;
+  height: 0.24em;
+  color: var(--accent);
   pointer-events: none;
+  z-index: 2;
 }
 
 .split-block-desc {
-  max-width: 340px;
-  margin-top: auto;
+  max-width: 360px;
   font-size: var(--text-sm);
   color: var(--color-text);
   opacity: 0.85;
@@ -1787,7 +1807,6 @@ div[id='certifications'] {
 
 .split-cta-sweep {
   position: relative;
-  align-self: flex-start;
   padding-bottom: 0.25rem;
 }
 
@@ -1812,6 +1831,7 @@ div[id='certifications'] {
 @media (max-width: 1023px) {
   .split-stage {
     grid-template-columns: 1fr;
+    gap: 2rem;
   }
 
   .split-flank--left,
@@ -1820,8 +1840,13 @@ div[id='certifications'] {
     grid-column: 1 / -1;
   }
 
+  .split-block-card--right {
+    align-items: flex-start;
+    text-align: left;
+  }
+
   .split-flank {
-    max-width: 340px;
+    max-width: 320px;
     margin: 0 auto;
   }
 
@@ -1830,24 +1855,22 @@ div[id='certifications'] {
   }
 
   .split-block-title {
-    font-size: clamp(2.8rem, 8.5vw, 4.4rem);
+    font-size: clamp(3rem, 11vw, 5.2rem);
   }
 }
 
 @media (max-width: 680px) {
-  .split-blocks-grid {
-    grid-template-columns: 1fr;
-  }
-
   .split-block-title {
-    font-size: clamp(3rem, 14vw, 4.8rem);
+    font-size: clamp(2.85rem, 12vw, 4.5rem);
   }
 }
 
 /* =========================================
-   5. PROJECTS HALL OF FAME (DARK PINNED SHOWCASE)
+   5. PROJECTS HALL OF FAME (DARK 3-COL GRID)
    ========================================= */
 .hof-section {
+  position: relative;
+  z-index: 2;
   background-color: var(--color-dark);
   color: var(--color-cloud);
   min-height: 100svh;

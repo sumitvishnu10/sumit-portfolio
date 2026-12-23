@@ -8,10 +8,11 @@ import {
 } from '../../config/motion';
 
 /**
- * Selected Work Split Title Blocks:
- * - Two giant titles slide from opposite sides (xPercent -40 / +40 -> 0).
- * - Accent scribble underline draws.
- * - Flanking cards rise with stagger and settle; descriptions fade up.
+ * Step 4 — Split Titles ("SELECTED WORK / OPEN SOURCE"):
+ * - Line 1 scrubs xPercent -45 -> 0, Line 2 scrubs +45 -> 0 (start top 90%, end top 40%), opacity 0 -> 1.
+ * - Lime scribble SVG stroke-dashoffset draws over 1.0s when centered.
+ * - Flanking cards slide from screen edges (+/-30vw -> 0) with rotation settle (+/-4deg -> 0).
+ * - Stack transition into #projects: scales to 0.94, dims, and translates -6vh while #projects overlaps cleanly.
  */
 export function useSplitWorkScroll(sectionRef) {
   useGSAP(
@@ -42,17 +43,60 @@ export function useSplitWorkScroll(sectionRef) {
             return undefined;
           }
 
-          const flanks = root.querySelectorAll('.split-flank');
-          if (flanks.length) {
-            gsap.from(flanks, {
-              y: desktop ? swCfg.flankRiseY : 32,
-              opacity: 0,
-              duration: MOTION.duration.slow,
-              stagger: swCfg.flankStagger,
-              ease: MOTION.ease.expo,
-              clearProps: 'transform,opacity',
-              scrollTrigger: { trigger: root, start: 'top 82%', once: true },
-            });
+          const stage = root.querySelector('.split-stage');
+          const leftFlank = root.querySelector('.split-flank--left');
+          const rightFlank = root.querySelector('.split-flank--right');
+          const scrubTweens = [];
+
+          // Flanking cards slide from screen edges with rotation settle
+          if (leftFlank) {
+            scrubTweens.push(
+              gsap.fromTo(
+                leftFlank,
+                {
+                  x: desktop ? `-${swCfg.flankSlideVw}vw` : '-14vw',
+                  rotation: desktop ? -swCfg.flankRotateDeg : -2,
+                  opacity: 0.2,
+                },
+                {
+                  x: 0,
+                  rotation: 0,
+                  opacity: 1,
+                  ease: MOTION.ease.scrub,
+                  scrollTrigger: {
+                    trigger: root,
+                    start: 'top 90%',
+                    end: 'top 38%',
+                    scrub: 0.5,
+                  },
+                }
+              )
+            );
+          }
+
+          if (rightFlank) {
+            scrubTweens.push(
+              gsap.fromTo(
+                rightFlank,
+                {
+                  x: desktop ? `${swCfg.flankSlideVw}vw` : '14vw',
+                  rotation: desktop ? swCfg.flankRotateDeg : 2,
+                  opacity: 0.2,
+                },
+                {
+                  x: 0,
+                  rotation: 0,
+                  opacity: 1,
+                  ease: MOTION.ease.scrub,
+                  scrollTrigger: {
+                    trigger: root,
+                    start: 'top 90%',
+                    end: 'top 38%',
+                    scrub: 0.5,
+                  },
+                }
+              )
+            );
           }
 
           const cards = Array.from(root.querySelectorAll('.split-block-card'));
@@ -62,54 +106,114 @@ export function useSplitWorkScroll(sectionRef) {
             const scribble = card.querySelector('.split-scribble-path');
             const meta = card.querySelectorAll('.split-block-desc, .split-block-cta');
 
-            const tl = gsap.timeline({
-              scrollTrigger: { trigger: card, start: 'top 82%', once: true },
-            });
-
             if (line1) {
-              tl.from(
-                line1,
-                {
-                  xPercent: desktop ? -swCfg.titleSlideXPercent : -22,
-                  opacity: 0,
-                  duration: MOTION.duration.base,
-                  ease: MOTION.ease.expo,
-                  clearProps: 'transform,opacity',
-                },
-                0
+              scrubTweens.push(
+                gsap.fromTo(
+                  line1,
+                  { xPercent: desktop ? -swCfg.titleSlideXPercent : -24, opacity: 0 },
+                  {
+                    xPercent: 0,
+                    opacity: 1,
+                    ease: MOTION.ease.scrub,
+                    scrollTrigger: {
+                      trigger: card,
+                      start: 'top 92%',
+                      end: 'top 52%',
+                      scrub: 0.4,
+                    },
+                  }
+                )
               );
             }
+
             if (line2) {
-              tl.from(
-                line2,
-                {
-                  xPercent: desktop ? swCfg.titleSlideXPercent : 22,
-                  opacity: 0,
-                  duration: MOTION.duration.base,
-                  ease: MOTION.ease.expo,
-                  clearProps: 'transform,opacity',
-                },
-                0.08
+              scrubTweens.push(
+                gsap.fromTo(
+                  line2,
+                  { xPercent: desktop ? swCfg.titleSlideXPercent : 24, opacity: 0 },
+                  {
+                    xPercent: 0,
+                    opacity: 1,
+                    ease: MOTION.ease.scrub,
+                    scrollTrigger: {
+                      trigger: card,
+                      start: 'top 92%',
+                      end: 'top 52%',
+                      scrub: 0.4,
+                    },
+                  }
+                )
               );
             }
+
             if (scribble) {
-              const len = scribble.getTotalLength?.() || 240;
+              const len = scribble.getTotalLength?.() || 460;
               gsap.set(scribble, { strokeDasharray: len, strokeDashoffset: len });
-              tl.to(scribble, { strokeDashoffset: 0, duration: 0.9, ease: MOTION.ease.inOut }, 0.2);
+              gsap.to(scribble, {
+                strokeDashoffset: 0,
+                duration: swCfg.scribbleDuration,
+                ease: MOTION.ease.inOut,
+                scrollTrigger: {
+                  trigger: card,
+                  start: 'top 64%',
+                  once: true,
+                },
+              });
             }
-            tl.from(
-              meta,
-              {
+
+            if (meta.length) {
+              gsap.from(meta, {
                 y: 18,
                 opacity: 0,
                 duration: 0.65,
                 stagger: 0.08,
                 ease: MOTION.ease.out,
                 clearProps: 'transform,opacity',
-              },
-              0.25
-            );
+                scrollTrigger: {
+                  trigger: card,
+                  start: 'top 76%',
+                  once: true,
+                },
+              });
+            }
           });
+
+          // Stack transition into #projects (desktop): scale 0.94, dim, -6vh while #projects overlaps with 24px -> 0 corners
+          const projectsSec = document.getElementById('projects');
+          if (desktop && stage && projectsSec) {
+            scrubTweens.push(
+              gsap.to(stage, {
+                scale: swCfg.stackScaleEnd,
+                yPercent: swCfg.stackYEndVh,
+                opacity: swCfg.stackOpacityEnd,
+                transformOrigin: 'center bottom',
+                ease: MOTION.ease.scrub,
+                scrollTrigger: {
+                  trigger: projectsSec,
+                  start: 'top bottom',
+                  end: 'top top',
+                  scrub: true,
+                },
+              })
+            );
+
+            scrubTweens.push(
+              gsap.fromTo(
+                projectsSec,
+                { clipPath: 'inset(0% 0% 0% 0% round 24px 24px 0px 0px)' },
+                {
+                  clipPath: 'inset(0% 0% 0% 0% round 0px 0px 0px 0px)',
+                  ease: MOTION.ease.scrub,
+                  scrollTrigger: {
+                    trigger: projectsSec,
+                    start: 'top bottom',
+                    end: 'top 15%',
+                    scrub: true,
+                  },
+                }
+              )
+            );
+          }
 
           const hoverCleanups = [];
           if (desktop) {
@@ -119,16 +223,31 @@ export function useSplitWorkScroll(sectionRef) {
               const splitChars = title ? new SplitText(title, { type: 'chars' }) : null;
 
               const onEnter = () => {
-                if (splitChars?.chars?.length) {
-                  gsap.to(splitChars.chars, { y: -8, duration: 0.35, stagger: 0.012, ease: MOTION.ease.out, overwrite: 'auto' });
+                if (arrow) {
+                  gsap.to(arrow, { x: 6, duration: 0.28, ease: MOTION.ease.out });
                 }
-                if (arrow) gsap.to(arrow, { x: 6, duration: 0.3, ease: MOTION.ease.out, overwrite: 'auto' });
+                if (splitChars?.chars?.length) {
+                  gsap.to(splitChars.chars, {
+                    y: -4,
+                    stagger: { amount: 0.16, from: 'start' },
+                    duration: 0.28,
+                    ease: MOTION.ease.out,
+                  });
+                }
               };
+
               const onLeave = () => {
-                if (splitChars?.chars?.length) {
-                  gsap.to(splitChars.chars, { y: 0, duration: 0.35, stagger: 0.01, ease: MOTION.ease.out, overwrite: 'auto' });
+                if (arrow) {
+                  gsap.to(arrow, { x: 0, duration: 0.28, ease: MOTION.ease.out });
                 }
-                if (arrow) gsap.to(arrow, { x: 0, duration: 0.3, ease: MOTION.ease.out, overwrite: 'auto' });
+                if (splitChars?.chars?.length) {
+                  gsap.to(splitChars.chars, {
+                    y: 0,
+                    stagger: { amount: 0.12, from: 'end' },
+                    duration: 0.28,
+                    ease: MOTION.ease.out,
+                  });
+                }
               };
 
               card.addEventListener('mouseenter', onEnter);
@@ -142,7 +261,11 @@ export function useSplitWorkScroll(sectionRef) {
           }
 
           return () => {
+            scrubTweens.forEach((t) => t?.kill());
             hoverCleanups.forEach((fn) => fn());
+            gsap.set([stage, leftFlank, rightFlank, projectsSec].filter(Boolean), {
+              clearProps: 'transform,opacity,clipPath',
+            });
           };
         }
       );
@@ -152,7 +275,7 @@ export function useSplitWorkScroll(sectionRef) {
 }
 
 /**
- * Open Source GitHub cards ScrollTrigger.batch staggered reveal.
+ * GitHub Open Source section batched card reveals.
  */
 export function useSelectedWorkScroll(sectionRef) {
   useGSAP(
@@ -164,13 +287,13 @@ export function useSelectedWorkScroll(sectionRef) {
 
       mm.add(
         {
-          desktop: getQuery('desktop'),
-          mobile: getQuery('mobile'),
+          allow: getQuery('allowMotion'),
           reduced: getQuery('reduced'),
         },
         (ctx) => {
           const { reduced } = ctx.conditions;
-          const cards = Array.from(root.querySelectorAll('.gh-card'));
+          const cards = root.querySelectorAll('.gh-card');
+          if (!cards.length) return undefined;
 
           if (reduced) {
             gsap.from(cards, {
@@ -178,29 +301,29 @@ export function useSelectedWorkScroll(sectionRef) {
               duration: MOTION.duration.reducedFade,
               ease: MOTION.ease.gentle,
               clearProps: 'opacity',
-              scrollTrigger: { trigger: root, start: 'top 85%', once: true },
+              scrollTrigger: { trigger: '.gh-grid', start: 'top 86%', once: true },
             });
             return undefined;
           }
 
-          gsap.set(cards, { y: 32, opacity: 0 });
-          const batches = ScrollTrigger.batch(cards, {
+          gsap.set(cards, { opacity: 0, y: 32 });
+          const triggers = ScrollTrigger.batch(cards, {
             start: 'top 88%',
             once: true,
-            onEnter: (batch) => {
+            onEnter: (batch) =>
               gsap.to(batch, {
-                y: 0,
                 opacity: 1,
-                duration: MOTION.duration.base,
-                stagger: 0.07,
+                y: 0,
+                duration: 0.75,
+                stagger: { amount: 0.3, from: 'start' },
                 ease: MOTION.ease.out,
                 clearProps: 'transform,opacity',
-              });
-            },
+                overwrite: 'auto',
+              }),
           });
 
           return () => {
-            batches.forEach((t) => t.kill());
+            triggers.forEach((t) => t.kill());
             gsap.set(cards, { clearProps: 'transform,opacity' });
           };
         }
