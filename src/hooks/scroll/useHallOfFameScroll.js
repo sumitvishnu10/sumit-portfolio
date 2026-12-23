@@ -1,171 +1,162 @@
 import {
   gsap,
   useGSAP,
-  ScrollTrigger,
   MOTION,
-  isFxForced,
+  getQuery,
 } from '../../config/motion';
 
 /**
- * Hall of Fame pinned horizontal scroll:
- * - Pins section and translates card track horizontally (+= scrollWidth - viewportWidth).
- * - Active nearest-center card scales to 1.04 while others dim to 0.7 via containerAnimation triggers.
- * - Velocity skewX (+/-4deg max) eases back to 0.
- * - Heading parallaxes opposite to the track on desktop; mobile switches to native swipe carousel.
+ * Step 5 — Hall of Fame 3-column grid:
+ * - Desktop (>=1024, fine pointer): Pinned for ~150vh; columns 1 & 3 scrub yPercent -18,
+ *   column 2 scrubs yPercent +18 (scrub: 1). Cards enter with y: 80, opacity: 0 stagger.
+ * - Hover (desktop): card lifts y -8, border turns accent lime, siblings dim to 0.55 opacity.
+ * - Mobile (<1024 / touch): no pin, clean horizontal scroll-snap carousel.
  */
-export function useHallOfFameScroll({
-  sectionRef,
-  viewportRef,
-  trackRef,
-  progressFillRef,
-  scrollCueRef,
-  pinTriggerRef,
-  cardCount,
-  onIndexChange,
-}) {
+export function useHallOfFameScroll({ sectionRef }) {
   useGSAP(
     () => {
+      const root = sectionRef.current;
+      if (!root) return undefined;
+
       const mm = gsap.matchMedia();
-      const pinMedia = isFxForced()
-        ? '(min-width: 768px)'
-        : `(min-width: 768px) and ${MOTION.queries.allowMotion}`;
-      const reducedMedia = isFxForced() ? '(max-width: 0px)' : MOTION.queries.reduced;
 
-      mm.add(pinMedia, () => {
-        const section = sectionRef.current;
-        const track = trackRef.current;
-        const viewport = viewportRef.current;
-        if (!section || !track || !viewport) return undefined;
+      mm.add(
+        {
+          desktop: getQuery('desktop'),
+          mobile: getQuery('mobile'),
+          reduced: getQuery('reduced'),
+        },
+        (ctx) => {
+          const { desktop, reduced } = ctx.conditions;
+          const hcfg = MOTION.hallOfFame;
 
-        const cards = Array.from(track.querySelectorAll('.hof-card'));
-        const heading = section.querySelector('.hof-heading');
-        const hcfg = MOTION.hallOfFame;
-        const getDistance = () => Math.max(0, track.scrollWidth - viewport.clientWidth);
-        const skewTo = gsap.quickTo(track, 'skewX', { duration: 0.35, ease: MOTION.ease.out });
-        let skewReset = null;
-        let cueHidden = false;
+          if (reduced) {
+            gsap.from('.hof-card', {
+              opacity: 0,
+              duration: MOTION.duration.reducedFade,
+              ease: MOTION.ease.gentle,
+              clearProps: 'opacity',
+              scrollTrigger: { trigger: root, start: 'top 85%', once: true },
+            });
+            return undefined;
+          }
 
-        gsap.from(cards, {
-          y: 36,
-          opacity: 0,
-          duration: MOTION.duration.base,
-          stagger: MOTION.stagger.items,
-          ease: MOTION.ease.out,
-          clearProps: 'transform,opacity',
-          scrollTrigger: { trigger: section, start: 'top 82%', once: true },
-        });
-
-        const hTween = gsap.to(track, {
-          x: () => -getDistance(),
-          ease: 'none',
-          scrollTrigger: {
-            id: 'projects-pin',
-            trigger: section,
-            start: 'top top',
-            end: () => `+=${Math.max(400, getDistance())}`,
-            pin: true,
-            pinSpacing: true,
-            scrub: 0.6,
-            anticipatePin: 1,
-            invalidateOnRefresh: true,
-            onUpdate: (self) => {
-              const p = self.progress;
-              if (progressFillRef.current) {
-                gsap.set(progressFillRef.current, { scaleX: p });
-              }
-
-              const nextIdx = Math.min(cardCount - 1, Math.round(p * (cardCount - 1)));
-              onIndexChange(nextIdx);
-
-              const vel = self.getVelocity();
-              skewTo(gsap.utils.clamp(-MOTION.projects.skewMax, MOTION.projects.skewMax, vel / 450));
-              clearTimeout(skewReset);
-              skewReset = setTimeout(() => skewTo(0), 150);
-
-              if (!cueHidden && p > 0.04 && scrollCueRef.current) {
-                cueHidden = true;
-                gsap.to(scrollCueRef.current, { opacity: 0, duration: 0.3, overwrite: 'auto' });
-              } else if (cueHidden && p <= 0.02 && scrollCueRef.current) {
-                cueHidden = false;
-                gsap.to(scrollCueRef.current, { opacity: 0.78, duration: 0.3, overwrite: 'auto' });
-              }
-            },
-          },
-        });
-
-        pinTriggerRef.current = hTween.scrollTrigger;
-
-        // Per-card containerAnimation triggers: active nearest center -> scale 1.04, others 0.7 opacity
-        const cardTrigs = cards.map((card, idx) => {
-          gsap.set(card, {
-            scale: idx === 0 ? hcfg.activeScale : 1,
-            opacity: idx === 0 ? 1 : hcfg.inactiveOpacity,
-          });
-          return ScrollTrigger.create({
-            trigger: card,
-            containerAnimation: hTween,
-            start: 'center 72%',
-            end: 'center 28%',
-            onEnter: () => {
-              onIndexChange(idx);
-              gsap.to(card, { scale: hcfg.activeScale, opacity: 1, duration: 0.32, ease: MOTION.ease.out, overwrite: 'auto' });
-            },
-            onEnterBack: () => {
-              onIndexChange(idx);
-              gsap.to(card, { scale: hcfg.activeScale, opacity: 1, duration: 0.32, ease: MOTION.ease.out, overwrite: 'auto' });
-            },
-            onLeave: () => {
-              gsap.to(card, { scale: 1, opacity: hcfg.inactiveOpacity, duration: 0.32, ease: MOTION.ease.out, overwrite: 'auto' });
-            },
-            onLeaveBack: () => {
-              if (idx > 0) {
-                gsap.to(card, { scale: 1, opacity: hcfg.inactiveOpacity, duration: 0.32, ease: MOTION.ease.out, overwrite: 'auto' });
-              }
-            },
-          });
-        });
-
-        // Heading parallaxes gently opposite to the track
-        let headingTween = null;
-        if (heading) {
-          headingTween = gsap.fromTo(
-            heading,
-            { xPercent: 0 },
-            {
-              xPercent: hcfg.headingParallaxXPercent,
-              ease: MOTION.ease.scrub,
-              scrollTrigger: {
-                trigger: section,
-                start: 'top top',
-                end: () => `+=${Math.max(400, getDistance())}`,
-                scrub: 0.6,
-                invalidateOnRefresh: true,
-              },
+          if (!desktop) {
+            const mobileCards = Array.from(root.querySelectorAll('.hof-mobile-carousel .hof-card'));
+            if (mobileCards.length) {
+              gsap.from(mobileCards, {
+                y: 28,
+                opacity: 0,
+                duration: 0.65,
+                stagger: 0.06,
+                ease: MOTION.ease.out,
+                clearProps: 'transform,opacity',
+                scrollTrigger: { trigger: root, start: 'top 86%', once: true },
+              });
             }
-          );
+            return undefined;
+          }
+
+          const desktopCards = Array.from(root.querySelectorAll('.hof-desktop-grid .hof-card'));
+          const col1 = root.querySelector('.hof-col--1');
+          const col2 = root.querySelector('.hof-col--2');
+          const col3 = root.querySelector('.hof-col--3');
+
+          // Entrance stagger (y: 80, opacity: 0)
+          if (desktopCards.length) {
+            gsap.from(desktopCards, {
+              y: hcfg.entryY,
+              opacity: 0,
+              duration: MOTION.duration.base,
+              stagger: { amount: 0.45, from: 'start' },
+              ease: MOTION.ease.out,
+              clearProps: 'y,opacity',
+              scrollTrigger: { trigger: root, start: 'top 80%', once: true },
+            });
+          }
+
+          // Pinned ~150vh with opposing vertical columns (cols 1 & 3 -> -18%, col 2 -> +18%)
+          const pinTl = gsap.timeline({
+            scrollTrigger: {
+              id: 'projects-pin',
+              trigger: root,
+              start: 'top top',
+              end: () => `+=${Math.round((window.innerHeight || 720) * hcfg.pinViewportMult)}`,
+              pin: true,
+              pinSpacing: true,
+              scrub: 1,
+              anticipatePin: 1,
+              invalidateOnRefresh: true,
+            },
+          });
+
+          if (col1) {
+            pinTl.fromTo(
+              col1,
+              { yPercent: 6 },
+              { yPercent: -hcfg.colShiftPercent, ease: 'none', duration: 1 },
+              0
+            );
+          }
+          if (col2) {
+            pinTl.fromTo(
+              col2,
+              { yPercent: -8 },
+              { yPercent: hcfg.colShiftPercent, ease: 'none', duration: 1 },
+              0
+            );
+          }
+          if (col3) {
+            pinTl.fromTo(
+              col3,
+              { yPercent: 6 },
+              { yPercent: -hcfg.colShiftPercent, ease: 'none', duration: 1 },
+              0
+            );
+          }
+
+          // Hover lift (y -8) + sibling dim (0.55)
+          const cleanups = [];
+          desktopCards.forEach((card) => {
+            const onEnter = () => {
+              desktopCards.forEach((other) => {
+                gsap.to(other, {
+                  y: other === card ? hcfg.hoverY : 0,
+                  opacity: other === card ? 1 : hcfg.hoverDimOpacity,
+                  duration: 0.3,
+                  ease: MOTION.ease.out,
+                  overwrite: 'auto',
+                });
+              });
+            };
+            const onLeave = () => {
+              gsap.to(desktopCards, {
+                y: 0,
+                opacity: 1,
+                duration: 0.32,
+                ease: MOTION.ease.out,
+                overwrite: 'auto',
+              });
+            };
+            card.addEventListener('mouseenter', onEnter);
+            card.addEventListener('mouseleave', onLeave);
+            cleanups.push(() => {
+              card.removeEventListener('mouseenter', onEnter);
+              card.removeEventListener('mouseleave', onLeave);
+            });
+          });
+
+          return () => {
+            cleanups.forEach((fn) => fn());
+            pinTl.scrollTrigger?.kill();
+            pinTl.kill();
+            gsap.set([col1, col2, col3, ...desktopCards].filter(Boolean), {
+              clearProps: 'transform,opacity',
+            });
+          };
         }
-
-        return () => {
-          clearTimeout(skewReset);
-          pinTriggerRef.current = null;
-          cardTrigs.forEach((t) => t.kill());
-          headingTween?.kill();
-          hTween.scrollTrigger?.kill();
-          hTween.kill();
-          gsap.set([track, heading, ...cards].filter(Boolean), { clearProps: 'transform,opacity' });
-        };
-      });
-
-      mm.add(reducedMedia, () => {
-        gsap.from('.hof-card', {
-          opacity: 0,
-          duration: MOTION.duration.reducedFade,
-          ease: MOTION.ease.gentle,
-          clearProps: 'opacity',
-          scrollTrigger: { trigger: sectionRef.current, start: 'top 85%', once: true },
-        });
-      });
+      );
     },
-    { scope: sectionRef, dependencies: [cardCount] }
+    { scope: sectionRef }
   );
 }
