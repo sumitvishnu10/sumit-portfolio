@@ -7,9 +7,10 @@ import {
 } from '../../config/motion';
 
 /**
- * Nyxora & Socials fanned cards scroll effects:
- * - Staggered ScrollTrigger.batch clip-path wave (inset(100%) -> inset(0)) + inner scale 1.1 -> 1.
- * - Slow desktop parallax (+/-10 yPercent) + fan spread/hover.
+ * Step 8 — Socials / Nyxora fanned cards:
+ * - Initial stack rotated -18..+18deg (transform-origin bottom center).
+ * - Scroll scrub spreads wider (rotation up to +/-26deg, horizontal spread) then settles flat by 60% progress.
+ * - Hover lifts hovered card (y -24) and straightens it to 0deg while neighbors push away.
  */
 export function useNyxoraScroll(sectionRef, fanSpecs = []) {
   useGSAP(
@@ -63,53 +64,81 @@ export function useNyxoraScroll(sectionRef, fanSpecs = []) {
           });
 
           const cleanups = [];
-          const scrubTweens = [];
+          let fanTl = null;
 
           if (desktop && stage && cards.length) {
+            // Set initial -18..+18deg fan around bottom center
+            cards.forEach((card, idx) => {
+              gsap.set(card, { rotation: fanSpecs[idx]?.baseRot ?? 0, x: 0 });
+            });
+
+            fanTl = gsap.timeline({
+              scrollTrigger: {
+                trigger: stage,
+                start: 'top 85%',
+                end: 'top 15%',
+                scrub: 0.45,
+              },
+            });
+
+            // Phase 1 (0 -> 0.45): spread wider to +/-26deg and 6-9vw out
             cards.forEach((card, idx) => {
               const spec = fanSpecs[idx];
-              const yDir = idx % 2 === 0 ? -ncfg.tileParallaxYPercent : ncfg.tileParallaxYPercent;
-              scrubTweens.push(
-                gsap.fromTo(
-                  card,
-                  { rotation: (spec?.baseRot ?? 0) * 0.45, x: 0, yPercent: -yDir * 0.5 },
-                  {
-                    rotation: spec?.spreadRot ?? 0,
-                    x: spec?.spreadX ?? 0,
-                    yPercent: yDir,
-                    ease: MOTION.ease.scrub,
-                    scrollTrigger: {
-                      trigger: stage,
-                      start: 'top 85%',
-                      end: 'bottom 25%',
-                      scrub: true,
-                    },
-                  }
-                )
+              fanTl.to(
+                card,
+                {
+                  rotation: spec?.spreadRot ?? 0,
+                  x: spec?.spreadX ?? 0,
+                  duration: 0.45,
+                  ease: 'none',
+                },
+                0
               );
+              // Phase 2 (0.45 -> 0.65): settle flat cleanly at ~60% progress
+              fanTl.to(
+                card,
+                {
+                  rotation: 0,
+                  x: spec?.flatX ?? 0,
+                  duration: 0.25,
+                  ease: 'power1.out',
+                },
+                0.45
+              );
+            });
 
+            // Hold rest of scrub cleanly flat
+            fanTl.to({}, { duration: 0.3 }, 0.7);
+
+            cards.forEach((card, idx) => {
               const onEnter = () => {
                 cards.forEach((other, oIdx) => {
-                  const offset = oIdx < idx ? -22 : oIdx > idx ? 22 : 0;
-                  gsap.to(other, {
-                    x: (fanSpecs[oIdx]?.spreadX ?? 0) + offset,
-                    y: other === card ? -28 : 0,
-                    scale: other === card ? 1.07 : 0.96,
-                    opacity: other === card ? 1 : 0.65,
-                    duration: 0.38,
+                  const pushX = oIdx < idx ? -22 : oIdx > idx ? 22 : 0;
+                  const inner = other.querySelector('.media-slot');
+                  if (!inner) return;
+                  gsap.to(inner, {
+                    x: pushX,
+                    y: other === card ? ncfg.fanHoverY : 0,
+                    rotation: other === card ? -(gsap.getProperty(other, 'rotation') || 0) : 0,
+                    scale: other === card ? 1.06 : 0.97,
+                    opacity: other === card ? 1 : 0.68,
+                    duration: 0.34,
                     ease: MOTION.ease.out,
                     overwrite: 'auto',
                   });
                 });
               };
               const onLeave = () => {
-                cards.forEach((other, oIdx) => {
-                  gsap.to(other, {
-                    x: fanSpecs[oIdx]?.spreadX ?? 0,
+                cards.forEach((other) => {
+                  const inner = other.querySelector('.media-slot');
+                  if (!inner) return;
+                  gsap.to(inner, {
+                    x: 0,
                     y: 0,
+                    rotation: 0,
                     scale: 1,
                     opacity: 1,
-                    duration: 0.38,
+                    duration: 0.34,
                     ease: MOTION.ease.out,
                     overwrite: 'auto',
                   });
@@ -127,7 +156,8 @@ export function useNyxoraScroll(sectionRef, fanSpecs = []) {
 
           return () => {
             batchTrigs.forEach((t) => t.kill());
-            scrubTweens.forEach((t) => t.kill());
+            fanTl?.scrollTrigger?.kill();
+            fanTl?.kill();
             cleanups.forEach((fn) => fn());
             gsap.set([...cards, ...boxes], { clearProps: 'transform,opacity,clipPath' });
           };

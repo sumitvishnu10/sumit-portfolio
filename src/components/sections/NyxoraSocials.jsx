@@ -8,21 +8,34 @@ import { useSplitText } from '../../hooks/useSplitText';
 import { useMagnetic } from '../../hooks/useMagnetic';
 import { useNyxoraScroll } from '../../hooks/scroll/useNyxoraScroll';
 
+const BASE_ROTS = [-18, -10.8, -3.6, 3.6, 10.8, 18];
+const SPREAD_ROTS = [-26, -15.6, -5.2, 5.2, 15.6, 26];
+
 const FAN_CARDS = [
-  { caption: 'NYXORA Studio', subcaption: 'Digital Agency', aspectRatio: '3 / 4', tone: 'night', badge: '01', baseRot: -15, spreadRot: -20, spreadX: -24 },
+  {
+    caption: 'NYXORA Studio',
+    subcaption: 'Digital Agency',
+    aspectRatio: '3 / 4',
+    tone: 'night',
+    badge: '01',
+    baseRot: BASE_ROTS[0],
+    spreadRot: SPREAD_ROTS[0],
+    spreadX: '-9vw',
+    flatX: '-3.5vw',
+  },
   ...FEATURED_PROJECTS.slice(0, 5).map((p, idx) => {
-    const baseRot = [-9, -3, 3, 9, 15][idx];
-    const spreadRot = [-12, -4, 4, 12, 20][idx];
-    const spreadX = [-14, -5, 5, 14, 24][idx];
+    const slotIdx = idx + 1;
+    const offsetUnit = slotIdx - 2.5;
     return {
       caption: p.title,
       subcaption: p.category,
       aspectRatio: '3 / 4',
       tone: ['sunset', 'meadow', 'lime', 'twilight', 'forest'][idx % 5],
-      badge: `0${idx + 2}`,
-      baseRot,
-      spreadRot,
-      spreadX,
+      badge: `0${slotIdx + 1}`,
+      baseRot: BASE_ROTS[slotIdx],
+      spreadRot: SPREAD_ROTS[slotIdx],
+      spreadX: `${(offsetUnit * 3.6).toFixed(2)}vw`,
+      flatX: `${(offsetUnit * 1.4).toFixed(2)}vw`,
     };
   }),
 ];
@@ -36,7 +49,7 @@ export default function NyxoraSocials() {
   useNyxoraScroll(sectionRef, FAN_CARDS);
 
   return (
-    <section ref={sectionRef} id="nyxora" className="ns-section panel topo-bg">
+    <section ref={sectionRef} id="nyxora" data-theme="light" className="ns-section panel topo-bg">
       <div className="section-container">
         <div className="ns-header">
           <div>
