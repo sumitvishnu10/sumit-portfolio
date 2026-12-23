@@ -43,7 +43,7 @@ export default function CustomCursor() {
           if (el.closest('input, textarea, select, [contenteditable="true"], .menu-overlay, .hero-stage')) {
             return { nextMode: 'hidden', nextLabel: '' };
           }
-          if (el.closest('.hof-card, .gh-card, .split-block-card')) {
+          if (el.closest('.hof-card, .mfs-scatter-card, .gh-card, .split-block-card, .split-flank')) {
             return { nextMode: 'badge', nextLabel: 'View' };
           }
           if (el.closest('.hof-track-viewport')) {

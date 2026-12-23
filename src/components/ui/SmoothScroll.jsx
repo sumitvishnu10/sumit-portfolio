@@ -5,6 +5,7 @@ import {
   useGSAP,
   ScrollTrigger,
   MOTION,
+  easeOutExpo,
   getQuery,
   setLenisInstance,
 } from '../../config/motion';
@@ -14,7 +15,7 @@ const RIPPLE_SELECTOR =
 
 /**
  * Integrates Lenis smooth scroll on fine-pointer desktop synced with GSAP ScrollTrigger via gsap.ticker,
- * plus delegated directional hover-wipe coordinates and button click ripples.
+ * leaving touch/mobile strictly native, plus delegated cursor fill-wipe origins and click ripples.
  */
 export default function SmoothScroll({ children }) {
   const shellRef = useRef(null);
@@ -26,9 +27,8 @@ export default function SmoothScroll({ children }) {
 
       mm.add(getQuery('desktop'), () => {
         const lenis = new Lenis({
-          lerp: MOTION.distances.lenisLerp,
           duration: MOTION.distances.lenisDuration,
-          easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+          easing: easeOutExpo,
           smoothWheel: true,
         });
 

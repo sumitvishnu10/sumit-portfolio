@@ -227,9 +227,11 @@ export function useHeroScroll(pageRef, preloaderDone = true) {
             if (!maxScroll || !panelZones.length) return value;
 
             const curY = value * maxScroll;
-            const projectsPin = ScrollTrigger.getById('projects-pin');
-            if (projectsPin && curY >= projectsPin.start - 6 && curY <= projectsPin.end + 6) {
-              return value;
+            const allPins = ScrollTrigger.getAll().filter((st) => st.pin);
+            for (const pinSt of allPins) {
+              if (curY >= pinSt.start - 8 && curY <= pinSt.end + 8) {
+                return value;
+              }
             }
 
             const vh = window.innerHeight || 1;
@@ -289,11 +291,11 @@ export function useHeroScroll(pageRef, preloaderDone = true) {
 
             const y = window.scrollY;
             const vh = window.innerHeight || 1;
-            const projectsPin = ScrollTrigger.getById('projects-pin');
+            const activePin = ScrollTrigger.getAll().find(
+              (st) => st.pin && y >= st.start - 8 && y <= st.end + 8
+            );
             if (
-              projectsPin &&
-              y >= projectsPin.start - 6 &&
-              y <= projectsPin.end + 6 &&
+              activePin &&
               (key === 'ArrowDown' || key === 'ArrowUp' || key === 'PageDown' || key === 'PageUp')
             ) {
               return;

@@ -18,12 +18,16 @@ import {
   getQuery,
 } from '../config/motion';
 import { useHeroScroll } from '../hooks/scroll/useHeroScroll';
+import { useThemeController } from '../hooks/scroll/useThemeController';
+import { useVelocitySkew } from '../hooks/scroll/useVelocitySkew';
 
 export default function Home({ preloaderDone = true }) {
   const location = useLocation();
   const pageRef = useRef(null);
 
   useHeroScroll(pageRef, preloaderDone);
+  useThemeController(pageRef);
+  useVelocitySkew(pageRef);
 
   useEffect(() => {
     document.title = 'Sumit Vishnu | Full-Stack Developer';

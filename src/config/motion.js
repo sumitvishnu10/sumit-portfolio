@@ -29,7 +29,40 @@ export function getLenisInstance() {
   return activeLenis;
 }
 
+export const THEME_TOKENS = {
+  light: {
+    '--bg': '#F2F3EB',
+    '--fg': '#0E0F0C',
+    '--accent': '#C8FF2E',
+    '--muted': 'rgba(14, 15, 12, 0.58)',
+    '--surface': '#FFFFFF',
+    '--border-subtle': 'rgba(14, 15, 12, 0.14)',
+  },
+  dark: {
+    '--bg': '#0E0F0C',
+    '--fg': '#F6F6F0',
+    '--accent': '#C8FF2E',
+    '--muted': 'rgba(246, 246, 240, 0.6)',
+    '--surface': '#161813',
+    '--border-subtle': 'rgba(246, 246, 240, 0.16)',
+  },
+  grey: {
+    '--bg': '#E6E8E1',
+    '--fg': '#0E0F0C',
+    '--accent': '#C8FF2E',
+    '--muted': 'rgba(14, 15, 12, 0.58)',
+    '--surface': '#F2F3EB',
+    '--border-subtle': 'rgba(14, 15, 12, 0.16)',
+  },
+};
+
+export const easeOutExpo = (t) => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t));
+
 export const MOTION = {
+  theme: {
+    tweenDuration: 0.6,
+    ease: 'power2.inOut',
+  },
   duration: {
     fast: 0.45,
     reducedFade: 0.4,
@@ -102,7 +135,7 @@ export const MOTION = {
     headerHideThreshold: 40,
     backToTopThreshold: 600,
     lenisLerp: 0.09,
-    lenisDuration: 1.2,
+    lenisDuration: 1.15,
   },
   preloader: {
     counterDuration: 1.6,
@@ -166,11 +199,22 @@ export const MOTION = {
     wordmarkScaleEnd: 1.08,
     bgColors: {
       start: '#F2F3EB',
-      end: '#1E212B',
+      end: '#0E0F0C',
     },
   },
+  statement: {
+    pinViewportMult: 1.6,
+    wordOpacityFrom: 0.18,
+    marqueeSpeed: 28,
+    exitYPercent: -20,
+  },
+  scatter: {
+    centerScale: 1.04,
+    dimOpacity: 0.7,
+    speeds: [0.6, 1.35, 0.85, 1.4, 0.75],
+  },
   message: {
-    statementOpacityFrom: 0.15,
+    statementOpacityFrom: 0.18,
     cardScrubY: 120,
     cardScrubRotate: 4,
     cardScrubStagger: 0.1,
@@ -179,11 +223,20 @@ export const MOTION = {
     rowTwoAltY: 12,
   },
   selectedWork: {
-    titleSlideXPercent: 40,
-    flankRiseY: 56,
-    flankStagger: 0.14,
+    titleSlideXPercent: 45,
+    flankSlideVw: 30,
+    flankRotateDeg: 4,
+    scribbleDuration: 1.0,
+    stackScaleEnd: 0.94,
+    stackYEndVh: -6,
+    stackOpacityEnd: 0.68,
   },
   hallOfFame: {
+    pinViewportMult: 1.5,
+    colShiftPercent: 18,
+    entryY: 80,
+    hoverY: -8,
+    hoverDimOpacity: 0.55,
     activeScale: 1.04,
     inactiveOpacity: 0.7,
     headingParallaxXPercent: 12,
@@ -192,9 +245,13 @@ export const MOTION = {
     tileStagger: 0.07,
     tileInnerScaleFrom: 1.1,
     tileParallaxYPercent: 10,
+    fanSpreadMaxRot: 26,
+    fanSpreadStepVw: 7.2,
+    fanHoverY: -24,
   },
   footer: {
     parallaxYPercent: 8,
+    frameBorderWidth: 6,
   },
   snap: {
     durationMin: 0.25,

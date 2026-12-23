@@ -1,17 +1,24 @@
 :root {
   /* Core High-Contrast Palette + Vivid Accent */
+  --bg: #F2F3EB;
+  --fg: #0E0F0C;
+  --accent: #C8FF2E;
+  --muted: rgba(14, 15, 12, 0.58);
+  --surface: #FFFFFF;
+  --border-subtle: rgba(14, 15, 12, 0.14);
+
   --color-dark: #0E0F0C;
-  --color-bg: #F6F6F0;
-  --color-accent: #C8FF2E;
-  --color-primary: #0E0F0C;
+  --color-bg: var(--bg);
+  --color-accent: var(--accent);
+  --color-primary: var(--fg);
   --color-secondary: #3C4D34;
   --color-grass: #7D965F;
   --color-sky: #AFC9D6;
   --color-soft-sky: #D9E6E4;
   --color-cloud: #F6F6F0;
-  --color-warm-sunlight: #C8FF2E;
+  --color-warm-sunlight: var(--accent);
   --color-earth: #8A7158;
-  --color-text: #161813;
+  --color-text: var(--fg);
   --color-night: #0E0F0C;
 
   /* Fonts: Monumental Display + Clean Body + Serif strictly for quotes */
@@ -53,8 +60,8 @@ html {
 
 body {
   min-height: 100svh;
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  background-color: var(--bg, #F2F3EB);
+  color: var(--fg, #0E0F0C);
   font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: 1.6;
@@ -247,8 +254,8 @@ div[id='certifications'] {
 }
 
 .fixed-header.is-scrolled {
-  background-color: var(--color-bg);
-  border-bottom: 1px solid rgba(14, 15, 12, 0.16);
+  background-color: var(--bg);
+  border-bottom: 1px solid var(--border-subtle, rgba(14, 15, 12, 0.16));
 }
 
 .fixed-header.is-hero-dark {
@@ -288,12 +295,13 @@ div[id='certifications'] {
   font-size: clamp(1.5rem, 2.2vw, 1.95rem);
   line-height: 1;
   letter-spacing: -0.02em;
-  color: var(--color-dark);
+  color: var(--fg);
   min-width: 44px;
   min-height: 44px;
   padding-top: 0.45rem;
   display: inline-flex;
   align-items: center;
+  transition: color 0.35s ease;
 }
 
 .header-actions {
@@ -309,13 +317,14 @@ div[id='certifications'] {
   min-height: 44px;
   padding: 0 1.2rem;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--color-dark);
-  background-color: var(--color-bg);
-  color: var(--color-dark);
+  border: 1.5px solid var(--fg);
+  background-color: var(--bg);
+  color: var(--fg);
   font-size: var(--text-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.12em;
+  transition: color 0.35s ease, background-color 0.35s ease, border-color 0.35s ease;
 }
 
 .header-menu-btn {
