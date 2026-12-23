@@ -13,6 +13,7 @@ import MediaSlot from '../ui/MediaSlot';
 import Signature from '../ui/Signature';
 import RollingText from '../ui/RollingText';
 import TransitionLink from '../ui/TransitionLink';
+import Marquee from '../ui/Marquee';
 
 const EMAIL_ADDRESS = PROFILE.contact.email;
 const CONTACT_ENDPOINT = import.meta.env.VITE_CONTACT_ENDPOINT || '';
@@ -34,6 +35,7 @@ const FOOTER_TECH_STRIP = [
 export default function Footer() {
   const footerRef = useRef(null);
   const orbitRef = useRef(null);
+  const frameRef = useRef(null);
   const location = useLocation();
   const isHome = location.pathname === '/';
   const { showToast } = useToast();
@@ -47,7 +49,7 @@ export default function Footer() {
 
   useMagnetic(footerRef, '[data-magnetic]', [formOpen]);
 
-  useFooterScroll(footerRef, orbitRef);
+  useFooterScroll(footerRef, orbitRef, frameRef);
 
   const validate = () => {
     const errors = {};
@@ -124,7 +126,8 @@ export default function Footer() {
   };
 
   return (
-    <footer ref={footerRef} id="contact" className="lando-footer panel">
+    <footer ref={footerRef} id="contact" data-theme="dark" className="lando-footer panel">
+      <div ref={frameRef} className="footer-viewport-frame" aria-hidden="true" />
       <div className="section-container footer-inner-content">
         {/* Large centered visual showcase block */}
         <div className="footer-center-slot">
@@ -383,19 +386,23 @@ export default function Footer() {
         )}
 
         <div className="footer-closing">
-          {/* Sponsor-style tech-chip strip */}
-          <div className="footer-tech-strip" aria-label="Core stack">
-            {FOOTER_TECH_STRIP.map((tech) => (
-              <span key={tech} className="footer-tech-pill">
-                {tech}
-              </span>
-            ))}
+          {/* Sponsor-style tech-chip marquee strip */}
+          <div className="footer-tech-marquee" aria-label="Core stack">
+            <Marquee
+              items={FOOTER_TECH_STRIP}
+              direction={-1}
+              speed={36}
+              variant="dark"
+              label="Core tech stack"
+            />
           </div>
 
           <div className="footer-closing-row">
             <div className="footer-closing-wrap">
               <p className="footer-closing-line">
-                make it fast, make it beautiful, make it work.
+                make it <span className="footer-accent-word">fast</span>, make it{' '}
+                <span className="footer-accent-word">beautiful</span>, make it{' '}
+                <span className="footer-accent-word">work</span>.
               </p>
             </div>
 

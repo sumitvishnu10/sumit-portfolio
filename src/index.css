@@ -3214,7 +3214,15 @@ div[id='certifications'] {
   background-color: var(--color-dark);
   color: var(--color-cloud);
   padding: clamp(3.5rem, 8vh, 5.5rem) 0 2.5rem;
-  border: 6px solid var(--color-accent);
+}
+
+.footer-viewport-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 945;
+  border: 6px solid var(--accent, #C8FF2E);
+  pointer-events: none;
+  opacity: 0;
 }
 
 .footer-inner-content {
@@ -3381,23 +3389,22 @@ div[id='certifications'] {
   border-top: 1px solid rgba(246, 246, 240, 0.14);
 }
 
-.footer-tech-strip {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.65rem;
+.footer-tech-marquee {
   margin-bottom: 2.25rem;
 }
 
-.footer-tech-pill {
-  padding: 0.4rem 0.95rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(246, 246, 240, 0.22);
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: rgba(246, 246, 240, 0.84);
+.footer-tech-marquee .sc-tech-chip--alt {
+  padding: 0.55rem 1.25rem;
+  font-size: clamp(0.85rem, 1.3vw, 1.05rem);
+  border: 1px solid rgba(200, 255, 46, 0.32);
+}
+
+.footer-accent-word {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 600;
+  color: var(--accent);
+  text-transform: lowercase;
 }
 
 .footer-closing-row {

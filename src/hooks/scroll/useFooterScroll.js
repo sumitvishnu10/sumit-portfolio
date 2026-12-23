@@ -5,15 +5,17 @@ import {
   SplitText,
   MOTION,
   getQuery,
+  getLenisInstance,
 } from '../../config/motion';
 
 /**
- * Contact & Footer scroll effects:
- * - Contact heading characters slide up on enter + email/phone/CTA/social links stagger up.
- * - Center frame clip-path reveal + closing tagline chars slide up and parallax drift.
- * - Orbit seal spins faster with scroll velocity.
+ * Step 9 — Contact & Footer scroll effects:
+ * - 6px viewport accent frame draws/fades in as footer enters.
+ * - Contact heading characters + contact links stagger in.
+ * - Balanced closing line chars slide up (accent words in lime serif italic) + slow parallax.
+ * - Orbit seal spins faster with Lenis / scroll velocity.
  */
-export function useFooterScroll(footerRef, orbitRef) {
+export function useFooterScroll(footerRef, orbitRef, frameRef) {
   useGSAP(
     () => {
       const root = footerRef.current;
@@ -29,6 +31,7 @@ export function useFooterScroll(footerRef, orbitRef) {
         },
         (ctx) => {
           const { desktop, reduced } = ctx.conditions;
+          const frameEl = frameRef?.current;
 
           if (reduced) {
             gsap.from('.footer-col, .footer-closing-line, .footer-center-slot', {
@@ -41,6 +44,22 @@ export function useFooterScroll(footerRef, orbitRef) {
             return undefined;
           }
 
+          let frameTween = null;
+          if (frameEl) {
+            gsap.set(frameEl, { opacity: 0, clipPath: 'inset(100% 0% 0% 0%)' });
+            frameTween = gsap.to(frameEl, {
+              opacity: 1,
+              clipPath: 'inset(0% 0% 0% 0%)',
+              ease: MOTION.ease.scrub,
+              scrollTrigger: {
+                trigger: root,
+                start: 'top 85%',
+                end: 'top 25%',
+                scrub: true,
+              },
+            });
+          }
+
           gsap.from('.footer-col', {
             y: 26,
             opacity: 0,
@@ -51,7 +70,6 @@ export function useFooterScroll(footerRef, orbitRef) {
             scrollTrigger: { trigger: '.footer-top-grid', start: 'top 86%', once: true },
           });
 
-          // Contact heading chars slide up + staggered email/phone/CTA links
           const contactTitle = root.querySelector('.footer-contact-heading');
           const splitContactTitle = contactTitle ? new SplitText(contactTitle, { type: 'chars' }) : null;
           if (splitContactTitle?.chars?.length) {
@@ -134,9 +152,14 @@ export function useFooterScroll(footerRef, orbitRef) {
               start: 0,
               end: 'max',
               onUpdate: (self) => {
-                const vel = Math.abs(self.getVelocity());
+                const lenisVel = getLenisInstance()?.velocity;
+                const vel = Math.abs(lenisVel ? lenisVel * 60 : self.getVelocity());
                 if (vel < 40) return;
-                gsap.to(spinTween, { timeScale: gsap.utils.clamp(1, 6, 1 + vel / 450), duration: 0.35, overwrite: 'auto' });
+                gsap.to(spinTween, {
+                  timeScale: gsap.utils.clamp(1, 6, 1 + vel / 450),
+                  duration: 0.35,
+                  overwrite: 'auto',
+                });
                 clearTimeout(velReset);
                 velReset = setTimeout(() => {
                   gsap.to(spinTween, { timeScale: 1, duration: 0.8, ease: MOTION.ease.out });
@@ -151,6 +174,8 @@ export function useFooterScroll(footerRef, orbitRef) {
           }
 
           return () => {
+            frameTween?.scrollTrigger?.kill();
+            frameTween?.kill();
             parallaxTween?.kill();
             orbitClean?.();
             if (!closingReverted) {
@@ -158,6 +183,7 @@ export function useFooterScroll(footerRef, orbitRef) {
               splitClosing.revert();
             }
             splitContactTitle?.revert();
+            if (frameEl) gsap.set(frameEl, { clearProps: 'opacity,clipPath' });
           };
         }
       );
