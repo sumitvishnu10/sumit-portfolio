@@ -1,13 +1,12 @@
 import { useRef } from 'react';
 import Panel from '../ui/Panel';
 import MediaSlot from '../ui/MediaSlot';
+import TransitionLink from '../ui/TransitionLink';
 import Signature from '../ui/Signature';
 import RollingText from '../ui/RollingText';
 import { FEATURED_PROJECTS } from '../../data/projects';
-import { EXPERIENCE } from '../../data/experience';
-import { CERTIFICATIONS } from '../../data/certifications';
 import { PROFILE } from '../../data/profile';
-import { scrollToTarget } from '../../config/motion';
+import { MOTION, scrollToTarget } from '../../config/motion';
 import { useMagnetic } from '../../hooks/useMagnetic';
 import { useMessageScroll } from '../../hooks/scroll/useMessageScroll';
 import { useAboutScroll } from '../../hooks/scroll/useAboutScroll';
@@ -31,31 +30,25 @@ const STATEMENT_BAND_TOP =
 const STATEMENT_BAND_BOTTOM =
   'MAKE IT FAST, MAKE IT BEAUTIFUL, MAKE IT WORK — BUILT AT HOME — SHIPPED TO REAL CLIENTS — ';
 
-const ROW_ONE_CARDS = FEATURED_PROJECTS.slice(0, 4).map((p, idx) => ({
-  id: p.id,
-  caption: [p.title, p.year].filter(Boolean).join(', '),
-  subcaption: p.category,
-  aspectRatio: '4 / 5',
-  tone: ['forest', 'meadow', 'sunset', 'night'][idx % 4],
-  badge: p.num,
-}));
-
-const ROW_TWO_CARDS = [
-  ...EXPERIENCE.slice(0, 2).map((e, idx) => ({
-    caption: e.company,
-    subcaption: [e.role, e.location].filter(Boolean).join(' · '),
-    aspectRatio: '4 / 3',
-    tone: idx === 0 ? 'forest' : 'sunset',
-    badge: e.type,
-  })),
-  ...CERTIFICATIONS.slice(0, 2).map((c, idx) => ({
-    caption: c.issuer,
-    subcaption: c.name,
-    aspectRatio: '4 / 3',
-    tone: idx === 0 ? 'meadow' : 'twilight',
-    badge: 'Cert',
-  })),
+const SCATTER_CONFIGS = [
+  { tone: 'forest', aspectRatio: '4 / 5', rot: -2.6, speed: 0.65, sizeClass: 'is-lg', offsetClass: 'pos-1' },
+  { tone: 'meadow', aspectRatio: '3 / 4', rot: 2.8, speed: 1.32, sizeClass: 'is-sm', offsetClass: 'pos-2' },
+  { tone: 'sunset', aspectRatio: '1 / 1', rot: -1.8, speed: 0.9, sizeClass: 'is-md', offsetClass: 'pos-3' },
+  { tone: 'night', aspectRatio: '4 / 5', rot: 2.4, speed: 1.38, sizeClass: 'is-lg', offsetClass: 'pos-4' },
+  { tone: 'lime', aspectRatio: '3 / 4', rot: -2.2, speed: 0.72, sizeClass: 'is-sm', offsetClass: 'pos-5' },
 ];
+
+const SCATTER_CARDS = FEATURED_PROJECTS.slice(0, 5).map((p, idx) => {
+  const cfg = SCATTER_CONFIGS[idx] || SCATTER_CONFIGS[0];
+  return {
+    id: p.id,
+    caption: [p.title, p.year].filter(Boolean).join(', '),
+    subcaption: p.category,
+    badge: p.num,
+    speed: MOTION.scatter.speeds[idx] ?? cfg.speed,
+    ...cfg,
+  };
+});
 
 export default function MessageFromSumit() {
   const wrapRef = useRef(null);
@@ -66,7 +59,7 @@ export default function MessageFromSumit() {
 
   return (
     <div ref={wrapRef} className="mfs-group">
-      {/* Panel 1: Pinned Statement + Opposing Velocity Marquees + Scrubbed Dark->Grey->Light + Signature Wipe */}
+      {/* Step 2: Pinned Statement + Opposing Velocity Marquees + Scrubbed Dark->Grey->Light + Signature Wipe */}
       <Panel
         id="about"
         data-theme="dark"
@@ -108,68 +101,77 @@ export default function MessageFromSumit() {
         </div>
       </Panel>
 
-      {/* Panel 2: Quote & Bio + Scattered Captioned Project/Experience Cards */}
+      {/* Step 3: Sticky Quote/Intro + Scattered Captioned Cards with Independent Parallax */}
       <Panel id="about-story" data-theme="light" className="mfs-section mfs-story-panel">
-        <div className="section-container mfs-story-block">
-          <div className="mfs-row-one-grid">
-            {ROW_ONE_CARDS.map((card, i) => (
-              <div key={i} className="mfs-row-one-card">
-                <MediaSlot
-                  caption={card.caption}
-                  subcaption={card.subcaption}
-                  aspectRatio={card.aspectRatio}
-                  tone={card.tone}
-                  badge={card.badge}
+        <div className="section-container mfs-scatter-layout">
+          <div className="mfs-sticky-col">
+            <p className="section-kicker">About &amp; Selected Captions</p>
+            <div className="mfs-quote-block">
+              <blockquote className="mfs-pullquote">
+                &ldquo;Somewhere between writing code and building products, I found that I enjoy
+                creating things that people can actually experience.&rdquo;
+              </blockquote>
+              <div className="mfs-quote-sig">
+                <Signature
+                  size="4.4rem"
+                  color="#263B2B"
+                  animateOn="scroll"
+                  rotateStart={-12}
+                  rotateEnd={-8}
                 />
               </div>
-            ))}
-          </div>
-          <div className="mfs-quote-block">
-            <blockquote className="mfs-pullquote">
-              &ldquo;Somewhere between writing code and building products, I found that I enjoy
-              creating things that people can actually experience.&rdquo;
-            </blockquote>
-            <div className="mfs-quote-sig">
-              <Signature
-                size="4.6rem"
-                color="var(--color-accent)"
-                animateOn="scroll"
-                rotateStart={-12}
-                rotateEnd={-8}
-              />
+            </div>
+
+            <p className="mfs-bio">{renderHighlightedSummary(PROFILE.summary)}</p>
+
+            <div>
+              <a
+                href="#contact"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToTarget('contact');
+                }}
+                className="hero-badge mfs-badge"
+                data-magnetic
+              >
+                <span className="hero-badge-dot" aria-hidden="true">
+                  <span className="hero-badge-pulse" />
+                </span>
+                <RollingText>{PROFILE.badge}</RollingText>
+              </a>
             </div>
           </div>
 
-          <p className="mfs-bio">{renderHighlightedSummary(PROFILE.summary)}</p>
-
-          <div>
-            <a
-              href="#contact"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToTarget('contact');
-              }}
-              className="hero-badge mfs-badge"
-              data-magnetic
-            >
-              <span className="hero-badge-dot" aria-hidden="true">
-                <span className="hero-badge-pulse" />
-              </span>
-              <RollingText>{PROFILE.badge}</RollingText>
-            </a>
-          </div>
-
-          <div className="mfs-row-two">
-            {ROW_TWO_CARDS.map((card, i) => (
-              <div key={i} className="mfs-row-two-card">
-                <MediaSlot
-                  caption={card.caption}
-                  subcaption={card.subcaption}
-                  aspectRatio={card.aspectRatio}
-                  tone={card.tone}
-                  badge={card.badge}
-                  showCaption={false}
-                />
+          <div className="mfs-scatter-col" aria-label="Selected project builds">
+            {SCATTER_CARDS.map((card) => (
+              <div
+                key={card.id}
+                className={`mfs-scatter-card mfs-scatter-card--${card.sizeClass} mfs-scatter-card--${card.offsetClass}`}
+                data-speed={card.speed}
+                style={{ '--card-rot': `${card.rot}deg` }}
+              >
+                <TransitionLink
+                  to={`/projects/${card.id}`}
+                  projectId={card.id}
+                  flipFromClosest=".mfs-scatter-card"
+                  className="mfs-scatter-link"
+                >
+                  <div className="mfs-scatter-media-wrap">
+                    <MediaSlot
+                      caption={card.caption}
+                      subcaption={card.subcaption}
+                      aspectRatio={card.aspectRatio}
+                      tone={card.tone}
+                      badge={card.badge}
+                      showCaption={false}
+                      className="mfs-scatter-media"
+                    />
+                  </div>
+                  <div className="mfs-scatter-caption">
+                    <span className="mfs-scatter-title">{card.caption}</span>
+                    <span className="mfs-scatter-sub">{card.subcaption}</span>
+                  </div>
+                </TransitionLink>
               </div>
             ))}
           </div>

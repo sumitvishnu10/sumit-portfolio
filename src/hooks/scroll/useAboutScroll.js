@@ -1,18 +1,18 @@
 import {
   gsap,
   useGSAP,
+  ScrollTrigger,
   SplitText,
   MOTION,
   getQuery,
 } from '../../config/motion';
 
 /**
- * About Story + Education & Certifications scroll effects:
- * - Story pull-quote & bio SplitText lines mask reveal + key terms underline draw.
- * - Row two (Freelance / Intern / Cert) cards slide horizontally with scrub (xPercent 0 -> -20)
- *   and alternating small Y offsets while #about-story is in view.
- * - Education & Certifications cards: clip-path reveal with inner scale 1.15 -> 1;
- *   CGPA count-up 0 -> 7.27 once.
+ * Step 3 — Scattered Captioned Cards & Sticky Bio + Education & Certifications:
+ * - Quote & bio SplitText lines reveal + bio term underlines.
+ * - Each scattered card gets independent yPercent parallax speed (0.6..1.4) +
+ *   clipPath inset(100% 0 0 0) -> inset(0) with inner scale 1.2 -> 1, followed by caption fade-up.
+ * - Center-viewport card scales to 1.04 while siblings dim to 0.7 (desktop).
  */
 export function useAboutScroll(wrapRef) {
   useGSAP(
@@ -31,9 +31,10 @@ export function useAboutScroll(wrapRef) {
         },
         (ctx) => {
           const { desktop, reduced } = ctx.conditions;
+          const sCfg = MOTION.scatter;
 
           if (reduced) {
-            gsap.from('.mfs-pullquote, .mfs-bio, .mfs-row-two-card', {
+            gsap.from('.mfs-pullquote, .mfs-bio, .mfs-scatter-card', {
               opacity: 0,
               duration: MOTION.duration.reducedFade,
               ease: MOTION.ease.gentle,
@@ -43,17 +44,26 @@ export function useAboutScroll(wrapRef) {
             return undefined;
           }
 
-          const splitQuote = new SplitText('.mfs-pullquote', { type: 'lines', mask: 'lines' });
+          const splitQuote = new SplitText('.mfs-pullquote', { type: 'lines' });
+          let quoteReverted = false;
           gsap.from(splitQuote.lines, {
-            yPercent: 110,
-            duration: MOTION.duration.base,
+            y: 26,
+            opacity: 0,
+            duration: 0.65,
             stagger: MOTION.stagger.lines,
             ease: MOTION.ease.expo,
-            clearProps: 'transform',
-            scrollTrigger: { trigger: storyEl, start: 'top 82%', once: true },
+            clearProps: 'transform,opacity',
+            scrollTrigger: { trigger: storyEl, start: 'top 84%', once: true },
+            onComplete: () => {
+              if (!quoteReverted) {
+                quoteReverted = true;
+                splitQuote.revert();
+              }
+            },
           });
 
           const splitBio = new SplitText('.mfs-bio', { type: 'lines', mask: 'lines' });
+          let bioReverted = false;
           const bioTerms = Array.from(storyEl.querySelectorAll('.mfs-bio-term'));
           gsap.set(bioTerms, { '--term-underline': 0 });
 
@@ -68,6 +78,12 @@ export function useAboutScroll(wrapRef) {
               stagger: MOTION.stagger.lines,
               ease: MOTION.ease.expo,
               clearProps: 'transform,opacity',
+              onComplete: () => {
+                if (!bioReverted) {
+                  bioReverted = true;
+                  splitBio.revert();
+                }
+              },
             })
             .to(
               bioTerms,
@@ -92,45 +108,143 @@ export function useAboutScroll(wrapRef) {
             }
           );
 
-          const rowTwo = storyEl.querySelector('.mfs-row-two');
-          const rowCards = Array.from(storyEl.querySelectorAll('.mfs-row-two-card'));
-          let rowScrubTween = null;
+          const cards = Array.from(storyEl.querySelectorAll('.mfs-scatter-card'));
+          const parallaxTweens = [];
+          const centerTriggers = [];
 
-          if (desktop && rowTwo && rowCards.length) {
-            rowCards.forEach((card, idx) => {
-              gsap.set(card, { y: idx % 2 === 0 ? -MOTION.message.rowTwoAltY : MOTION.message.rowTwoAltY });
+          cards.forEach((card, idx) => {
+            const mediaWrap = card.querySelector('.mfs-scatter-media-wrap');
+            const mediaBox = card.querySelector('.media-slot-box');
+            const caption = card.querySelector('.mfs-scatter-caption');
+            const rot = parseFloat(card.style.getPropertyValue('--card-rot')) || (idx % 2 === 0 ? -2.2 : 2.2);
+
+            if (desktop) {
+              gsap.set(card, { rotation: rot });
+            }
+
+            // Clip-path inset(100% 0 0 0) -> inset(0), inner scale 1.2 -> 1, caption fade-up
+            const revealTl = gsap.timeline({
+              scrollTrigger: {
+                trigger: card,
+                start: desktop ? 'top 88%' : 'top 90%',
+                once: true,
+              },
             });
-            rowScrubTween = gsap.fromTo(
-              rowTwo,
-              { xPercent: 0 },
-              {
-                xPercent: MOTION.message.rowTwoXPercentEnd,
-                ease: MOTION.ease.scrub,
-                scrollTrigger: {
-                  trigger: storyEl,
-                  start: 'top 80%',
-                  end: 'bottom 20%',
-                  scrub: true,
+
+            if (mediaWrap) {
+              revealTl.fromTo(
+                mediaWrap,
+                { clipPath: 'inset(100% 0% 0% 0%)', opacity: 0.4 },
+                {
+                  clipPath: 'inset(0% 0% 0% 0%)',
+                  opacity: 1,
+                  duration: MOTION.duration.base,
+                  ease: MOTION.ease.expo,
+                  clearProps: 'clipPath,opacity',
                 },
+                0
+              );
+            }
+
+            if (mediaBox) {
+              revealTl.fromTo(
+                mediaBox,
+                { scale: 1.2 },
+                {
+                  scale: 1,
+                  duration: MOTION.duration.slow,
+                  ease: MOTION.ease.expo,
+                  clearProps: 'transform',
+                },
+                0
+              );
+            }
+
+            if (caption) {
+              revealTl.from(
+                caption,
+                {
+                  y: 16,
+                  opacity: 0,
+                  duration: 0.5,
+                  ease: MOTION.ease.out,
+                  clearProps: 'transform,opacity',
+                },
+                '-=0.55'
+              );
+            }
+
+            // Desktop independent yPercent parallax (0.6..1.4) + center scale 1.04 / sibling 0.7
+            if (desktop) {
+              const speed = parseFloat(card.dataset.speed) || 1;
+              const delta = (1 - speed) * 18; // subtle parallax speed without colliding cards/captions
+              if (Math.abs(delta) > 0.5) {
+                parallaxTweens.push(
+                  gsap.fromTo(
+                    card,
+                    { yPercent: -delta },
+                    {
+                      yPercent: delta,
+                      ease: MOTION.ease.scrub,
+                      scrollTrigger: {
+                        trigger: card,
+                        start: 'top bottom',
+                        end: 'bottom top',
+                        scrub: true,
+                      },
+                    }
+                  )
+                );
               }
-            );
-          } else if (rowCards.length) {
-            gsap.from(rowCards, {
-              y: 26,
-              opacity: 0,
-              duration: MOTION.duration.base,
-              stagger: 0.08,
-              ease: MOTION.ease.out,
-              clearProps: 'transform,opacity',
-              scrollTrigger: { trigger: '.mfs-row-two', start: 'top 88%', once: true },
-            });
-          }
+
+              centerTriggers.push(
+                ScrollTrigger.create({
+                  trigger: card,
+                  start: 'top 62%',
+                  end: 'bottom 38%',
+                  onEnter: () => {
+                    cards.forEach((other) => {
+                      gsap.to(other, {
+                        scale: other === card ? sCfg.centerScale : 1,
+                        opacity: other === card ? 1 : sCfg.dimOpacity,
+                        duration: 0.35,
+                        ease: MOTION.ease.out,
+                        overwrite: 'auto',
+                      });
+                    });
+                  },
+                  onEnterBack: () => {
+                    cards.forEach((other) => {
+                      gsap.to(other, {
+                        scale: other === card ? sCfg.centerScale : 1,
+                        opacity: other === card ? 1 : sCfg.dimOpacity,
+                        duration: 0.35,
+                        ease: MOTION.ease.out,
+                        overwrite: 'auto',
+                      });
+                    });
+                  },
+                  onLeave: () => {
+                    if (idx === cards.length - 1) {
+                      gsap.to(cards, { scale: 1, opacity: 1, duration: 0.35, overwrite: 'auto' });
+                    }
+                  },
+                  onLeaveBack: () => {
+                    if (idx === 0) {
+                      gsap.to(cards, { scale: 1, opacity: 1, duration: 0.35, overwrite: 'auto' });
+                    }
+                  },
+                })
+              );
+            }
+          });
 
           return () => {
-            rowScrubTween?.kill();
-            splitQuote.revert();
-            splitBio.revert();
-            gsap.set([rowTwo, ...rowCards].filter(Boolean), { clearProps: 'transform,opacity' });
+            parallaxTweens.forEach((t) => t?.kill());
+            centerTriggers.forEach((t) => t.kill());
+            if (!quoteReverted) splitQuote.revert();
+            if (!bioReverted) splitBio.revert();
+            gsap.set(cards, { clearProps: 'transform,opacity' });
           };
         }
       );
@@ -140,8 +254,8 @@ export function useAboutScroll(wrapRef) {
 }
 
 /**
- * Education & Certifications card clip-path reveals (inset 100% -> 0)
- * with inner scale 1.15 -> 1 and 0 -> 7.27 CGPA count-up once.
+ * Education & Certifications scroll effects (Step 7 certifications band inside Skills):
+ * - Clip-path reveal with inner scale 1.15 -> 1 and Education dates character reveal.
  */
 export function useCertsScroll(sectionRef) {
   useGSAP(
@@ -154,16 +268,14 @@ export function useCertsScroll(sectionRef) {
 
       mm.add(
         {
-          desktop: getQuery('desktop'),
-          mobile: getQuery('mobile'),
+          allow: getQuery('allowMotion'),
           reduced: getQuery('reduced'),
         },
         (ctx) => {
           const { reduced } = ctx.conditions;
-          const cards = Array.from(certsBand.querySelectorAll('.sc-cert-card'));
 
           if (reduced) {
-            gsap.from(cards, {
+            gsap.from('.sc-cert-card', {
               opacity: 0,
               duration: MOTION.duration.reducedFade,
               ease: MOTION.ease.gentle,
@@ -173,19 +285,20 @@ export function useCertsScroll(sectionRef) {
             return undefined;
           }
 
+          const certCards = Array.from(certsBand.querySelectorAll('.sc-cert-card'));
           const eduDates = certsBand.querySelectorAll('.sc-edu-dates');
-          const splitDates = eduDates.length ? new SplitText(eduDates, { type: 'chars' }) : null;
+          const splitEduDates = eduDates.length ? new SplitText(eduDates, { type: 'chars' }) : null;
 
-          cards.forEach((card, idx) => {
+          const tl = gsap.timeline({
+            scrollTrigger: {
+              trigger: certsBand,
+              start: 'top 84%',
+              once: true,
+            },
+          });
+
+          certCards.forEach((card, idx) => {
             const inner = card.querySelector('.sc-cert-card-inner');
-            const tl = gsap.timeline({
-              scrollTrigger: {
-                trigger: certsBand,
-                start: 'top 84%',
-                once: true,
-              },
-            });
-
             tl.fromTo(
               card,
               { clipPath: 'inset(100% 0% 0% 0%)', opacity: 0.4 },
@@ -193,10 +306,10 @@ export function useCertsScroll(sectionRef) {
                 clipPath: 'inset(0% 0% 0% 0%)',
                 opacity: 1,
                 duration: MOTION.duration.slow,
-                delay: idx * 0.12,
                 ease: MOTION.ease.expo,
                 clearProps: 'clipPath,opacity',
-              }
+              },
+              idx * 0.1
             );
 
             if (inner) {
@@ -209,25 +322,29 @@ export function useCertsScroll(sectionRef) {
                   ease: MOTION.ease.expo,
                   clearProps: 'transform',
                 },
-                idx * 0.12
+                idx * 0.1
               );
             }
           });
 
-          if (splitDates?.chars?.length) {
-            gsap.from(splitDates.chars, {
-              opacity: 0,
-              yPercent: 40,
-              duration: 0.35,
-              stagger: MOTION.education.dateStagger,
-              ease: MOTION.ease.out,
-              clearProps: 'transform,opacity',
-              scrollTrigger: { trigger: certsBand, start: 'top 82%', once: true },
-            });
+          if (splitEduDates?.chars?.length) {
+            tl.from(
+              splitEduDates.chars,
+              {
+                opacity: 0,
+                yPercent: 45,
+                duration: 0.35,
+                stagger: MOTION.education.dateStagger,
+                ease: MOTION.ease.out,
+                clearProps: 'transform,opacity',
+              },
+              0.35
+            );
           }
 
           return () => {
-            splitDates?.revert();
+            splitEduDates?.revert();
+            gsap.set(certCards, { clearProps: 'clipPath,opacity,transform' });
           };
         }
       );

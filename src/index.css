@@ -1313,7 +1313,7 @@ div[id='certifications'] {
 .mfs-section {
   background-color: var(--bg);
   color: var(--fg);
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 .mfs-intro-panel {
@@ -1411,7 +1411,7 @@ div[id='certifications'] {
   text-transform: lowercase;
   padding: 0 0.08em;
   color: var(--accent);
-  --underline-scale: 1;
+  --underline-scale: 0;
 }
 
 .accent-word::after {
@@ -1489,8 +1489,8 @@ div[id='certifications'] {
   font-family: var(--font-serif);
   font-style: italic;
   font-weight: 500;
-  font-size: clamp(1.6rem, 2.8vw, 2.6rem);
-  line-height: 1.24;
+  font-size: clamp(1.6rem, 2.7vw, 2.45rem);
+  line-height: 1.32;
   color: #0E0F0C;
 }
 
@@ -1530,6 +1530,108 @@ div[id='certifications'] {
 
 .mfs-story-panel {
   overflow-x: clip;
+  overflow-y: visible;
+  padding: clamp(5.5rem, 10svh, 7.5rem) 0 clamp(5rem, 10svh, 7.5rem);
+}
+
+.mfs-scatter-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: clamp(2rem, 4.5vw, 5rem);
+  align-items: start;
+}
+
+.mfs-sticky-col {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.25rem, 2.5svh, 1.9rem);
+}
+
+@media (min-width: 1024px) {
+  .mfs-sticky-col {
+    position: sticky;
+    top: clamp(5.5rem, 12svh, 7.5rem);
+  }
+}
+
+.mfs-scatter-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(2.8rem, 5.2vw, 4.5rem) clamp(1.5rem, 2.6vw, 2.5rem);
+  align-items: start;
+  padding: 1.25rem 0.75rem 3rem;
+}
+
+.mfs-scatter-card {
+  width: 100%;
+  max-width: 100%;
+  will-change: transform, opacity;
+  transition: z-index 0s;
+}
+
+.mfs-scatter-card--is-lg {
+  width: min(100%, clamp(210px, 24vw, 330px));
+}
+
+.mfs-scatter-card--is-md {
+  width: min(100%, clamp(190px, 20vw, 290px));
+}
+
+.mfs-scatter-card--is-sm {
+  width: min(100%, clamp(175px, 16vw, 250px));
+}
+
+.mfs-scatter-card--pos-1 {
+  justify-self: start;
+}
+
+.mfs-scatter-card--pos-2 {
+  justify-self: end;
+  margin-top: clamp(1.5rem, 4svh, 3.25rem);
+}
+
+.mfs-scatter-card--pos-3 {
+  justify-self: end;
+}
+
+.mfs-scatter-card--pos-4 {
+  justify-self: start;
+  margin-top: clamp(1.25rem, 3.5svh, 2.75rem);
+}
+
+.mfs-scatter-card--pos-5 {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+.mfs-scatter-link {
+  display: block;
+}
+
+.mfs-scatter-media-wrap {
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.mfs-scatter-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  margin-top: 0.65rem;
+}
+
+.mfs-scatter-title {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: #0E0F0C;
+}
+
+.mfs-scatter-sub {
+  font-size: var(--text-xs);
+  color: rgba(14, 15, 12, 0.62);
 }
 
 .mfs-badge {
@@ -1537,40 +1639,32 @@ div[id='certifications'] {
   margin-top: 0.25rem;
 }
 
-.mfs-row-two {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.25rem;
-  width: 116%;
-  margin-top: 0.5rem;
-  align-items: stretch;
-  will-change: transform;
-}
-
-.mfs-row-two-card {
-  display: flex;
-  min-width: 0;
-}
-
-.mfs-row-two-card .media-slot {
-  width: 100%;
-}
-
-.mfs-row-two-card .media-slot-box {
-  height: 100%;
-  min-height: clamp(150px, 21svh, 215px);
-  aspect-ratio: auto;
-}
-
 @media (max-width: 1023px) {
-  .mfs-row-two {
-    width: 100%;
+  .mfs-scatter-layout {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+
+  .mfs-scatter-col {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    padding: 0;
+  }
+
+  .mfs-scatter-card--is-lg,
+  .mfs-scatter-card--is-md,
+  .mfs-scatter-card--is-sm {
+    width: 100%;
+    margin-top: 0;
+  }
+
+  .mfs-scatter-card--pos-5 {
+    grid-column: auto;
   }
 }
 
 @media (max-width: 540px) {
-  .mfs-row-two {
+  .mfs-scatter-col {
     grid-template-columns: 1fr;
   }
 }

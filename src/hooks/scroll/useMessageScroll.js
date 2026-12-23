@@ -97,13 +97,14 @@ export function useMessageScroll(wrapRef) {
 
           // Accent words color shift (--muted -> --accent) + left-to-right underline draw
           accentWords.forEach((word, idx) => {
-            const at = 0.22 + idx * 0.16;
-            pinTl.to(
+            const at = 0.16 + idx * 0.14;
+            pinTl.fromTo(
               word,
+              { color: THEME_TOKENS.dark['--muted'], '--underline-scale': 0 },
               {
                 color: THEME_TOKENS.dark['--accent'],
                 '--underline-scale': 1,
-                duration: 0.16,
+                duration: 0.14,
                 ease: 'power2.out',
               },
               at
@@ -115,8 +116,8 @@ export function useMessageScroll(wrapRef) {
             pinTl.fromTo(
               sigEl,
               { clipPath: 'inset(0% 100% 0% 0%)' },
-              { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.26, ease: 'power2.inOut' },
-              0.38
+              { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.24, ease: 'power2.inOut' },
+              0.36
             );
           }
 
@@ -131,7 +132,7 @@ export function useMessageScroll(wrapRef) {
               {
                 backgroundColor: '#2E322B',
                 color: '#F6F6F0',
-                duration: 0.44,
+                duration: 0.4,
                 ease: 'none',
               },
               0.1
@@ -141,10 +142,10 @@ export function useMessageScroll(wrapRef) {
               {
                 backgroundColor: THEME_TOKENS.light['--bg'],
                 color: THEME_TOKENS.light['--fg'],
-                duration: 0.34,
+                duration: 0.3,
                 ease: 'none',
               },
-              0.56
+              0.52
             );
 
           // Sync CSS variables on body seamlessly as statement shifts from dark -> light
@@ -155,10 +156,10 @@ export function useMessageScroll(wrapRef) {
               '--fg': THEME_TOKENS.light['--fg'],
               '--muted': THEME_TOKENS.light['--muted'],
               '--border-subtle': THEME_TOKENS.light['--border-subtle'],
-              duration: 0.34,
+              duration: 0.3,
               ease: 'none',
             },
-            0.56
+            0.52
           );
 
           // Two giant opposite-direction marquee bands scrubbed through pin
