@@ -104,28 +104,14 @@ export default function Hero({ preloaderDone = true }) {
           ease: 'sine.inOut',
         });
 
-        const badgePulseTween = gsap.fromTo(
-          '.hero-badge-pulse',
-          { scale: 1, opacity: 1 },
-          {
-            scale: MOTION.badge.pulseScale,
-            opacity: 0,
-            duration: MOTION.badge.pulseDuration,
-            repeat: -1,
-            ease: 'power1.out',
-          }
-        );
-
         const unsubHeroPause = subscribeHeroSwapPaused((paused) => {
           if (paused) {
             taglineTween.pause();
             arrowTween.pause();
-            badgePulseTween.pause();
             signFloatTween?.pause();
           } else {
             taglineTween.resume();
             arrowTween.resume();
-            badgePulseTween.resume();
             signFloatTween?.resume();
           }
         });
@@ -134,7 +120,6 @@ export default function Hero({ preloaderDone = true }) {
           unsubHeroPause();
           taglineTween.kill();
           arrowTween.kill();
-          badgePulseTween.kill();
           signFloatTween?.kill();
           split.revert();
         };
@@ -269,22 +254,6 @@ export default function Hero({ preloaderDone = true }) {
 
           <div className="lando-hero-top">
             <p className="hero-subtitle hero-fade">{PROFILE.headline}</p>
-            <div className="hero-top-actions">
-              <a
-                href="#contact"
-                onClick={(e) => {
-                  e.preventDefault();
-                  goToPanel('contact');
-                }}
-                className="hero-badge hero-fade"
-                data-magnetic
-              >
-                <span className="hero-badge-dot" aria-hidden="true">
-                  <span className="hero-badge-pulse" />
-                </span>
-                <RollingText>{PROFILE.badge}</RollingText>
-              </a>
-            </div>
           </div>
 
           <div className="lando-hero-center">
