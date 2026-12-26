@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { gsap, MOTION } from '../../config/motion';
+import { gsap, MOTION, shouldReduceMotion } from '../../config/motion';
 import { ToastContext } from '../../context/uiContexts';
 
 export function ToastProvider({ children }) {
@@ -14,7 +14,7 @@ export function ToastProvider({ children }) {
     setVisible(true);
     clearTimeout(timerRef.current);
 
-    const reduced = window.matchMedia(MOTION.queries.reducedMotion).matches;
+    const reduced = shouldReduceMotion();
     requestAnimationFrame(() => {
       if (!toastRef.current) return;
       if (reduced) {

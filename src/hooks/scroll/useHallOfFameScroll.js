@@ -1,18 +1,21 @@
 import {
   gsap,
   useGSAP,
+  ScrollTrigger,
   MOTION,
   getQuery,
 } from '../../config/motion';
+import { registerPinned } from '../../lib/scroll/engine';
+import { usePanelReveal } from './usePanelReveal';
 
 /**
- * Step 5 — Hall of Fame 3-column grid:
- * - Desktop (>=1024, fine pointer): Pinned for ~150vh; columns 1 & 3 scrub yPercent -18,
- *   column 2 scrubs yPercent +18 (scrub: 1). Cards enter with y: 80, opacity: 0 stagger.
- * - Hover (desktop): card lifts y -8, border turns accent lime, siblings dim to 0.55 opacity.
- * - Mobile (<1024 / touch): no pin, clean horizontal scroll-snap carousel.
+ * Step 5 — Hall of Fame grid:
+ * - Desktop (>=1024, >=501h): Pinned 3-column grid with counter-moving parallax columns.
+ * - Mobile & Tablet Portrait (<1024): Clean 2-column showcase grid with batched stagger wave.
  */
 export function useHallOfFameScroll({ sectionRef }) {
+  usePanelReveal(sectionRef, { skipLeave: true });
+
   useGSAP(
     () => {
       const root = sectionRef.current;
@@ -44,15 +47,24 @@ export function useHallOfFameScroll({ sectionRef }) {
           if (!desktop) {
             const mobileCards = Array.from(root.querySelectorAll('.hof-mobile-carousel .hof-card'));
             if (mobileCards.length) {
-              gsap.from(mobileCards, {
-                y: 28,
-                opacity: 0,
-                duration: 0.65,
-                stagger: 0.06,
-                ease: MOTION.ease.out,
-                clearProps: 'transform,opacity',
-                scrollTrigger: { trigger: root, start: 'top 86%', once: true },
+              gsap.set(mobileCards, { y: 30, opacity: 0 });
+              const batchTrig = ScrollTrigger.batch(mobileCards, {
+                start: 'top 90%',
+                once: true,
+                onEnter: (batch) =>
+                  gsap.to(batch, {
+                    y: 0,
+                    opacity: 1,
+                    duration: 0.6,
+                    stagger: 0.06,
+                    ease: MOTION.ease.out,
+                    clearProps: 'transform,opacity',
+                  }),
               });
+              return () => {
+                batchTrig.forEach((t) => t.kill());
+                gsap.set(mobileCards, { clearProps: 'transform,opacity' });
+              };
             }
             return undefined;
           }
@@ -86,8 +98,16 @@ export function useHallOfFameScroll({ sectionRef }) {
               pinSpacing: true,
               scrub: 1,
               anticipatePin: 1,
+              refreshPriority: 4,
               invalidateOnRefresh: true,
             },
+          });
+
+          const unregisterHofPin = registerPinned({
+            id: 'projects',
+            start: () => pinTl.scrollTrigger?.start ?? 0,
+            end: () => pinTl.scrollTrigger?.end ?? 0,
+            snapPoints: [0, 1],
           });
 
           if (col1) {
@@ -147,6 +167,7 @@ export function useHallOfFameScroll({ sectionRef }) {
           });
 
           return () => {
+            unregisterHofPin();
             cleanups.forEach((fn) => fn());
             pinTl.scrollTrigger?.kill();
             pinTl.kill();

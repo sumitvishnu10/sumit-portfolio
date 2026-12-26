@@ -45,6 +45,13 @@ const SCATTER_CARDS = FEATURED_PROJECTS.slice(0, 5).map((p, idx) => {
     caption: [p.title, p.year].filter(Boolean).join(', '),
     subcaption: p.category,
     badge: p.num,
+    imageSrc: p.cardImageSrc || p.imageSrc,
+    imageWidth: p.cardImageWidth || p.imageWidth,
+    imageHeight: p.cardImageHeight || p.imageHeight,
+    imageFit: p.cardImageFit || p.imageFit,
+    imageObjectPosition: p.cardObjectPosition,
+    imageBg: p.cardImageBg !== undefined ? p.cardImageBg : p.imageBg,
+    lightOverlay: p.cardLightOverlay !== undefined ? p.cardLightOverlay : p.lightOverlay,
     speed: MOTION.scatter.speeds[idx] ?? cfg.speed,
     ...cfg,
   };
@@ -62,8 +69,10 @@ export default function MessageFromSumit() {
       {/* Step 2: Pinned Statement + Opposing Velocity Marquees + Scrubbed Dark->Grey->Light + Signature Wipe */}
       <Panel
         id="about"
-        data-theme="dark"
-        data-theme-scrub="true"
+        theme="dark"
+        bg="grid"
+        transitionIn="none"
+        label="Message"
         className="mfs-section mfs-intro-panel"
       >
         <div className="mfs-band-wrap mfs-band-wrap--top" aria-hidden="true">
@@ -76,7 +85,7 @@ export default function MessageFromSumit() {
 
         <div className="section-container mfs-intro-inner">
           <div className="mfs-intro-head">
-            <p className="section-kicker">Message from Sumit</p>
+            <p className="section-kicker" data-reveal="eyebrow">Message from Sumit</p>
             <h2 className="mfs-statement">
               Building <span className="accent-word">fast</span>,{' '}
               <span className="accent-word">beautiful</span> web products and shipping them to{' '}
@@ -102,8 +111,16 @@ export default function MessageFromSumit() {
       </Panel>
 
       {/* Step 3: Sticky Quote/Intro + Scattered Captioned Cards with Independent Parallax */}
-      <Panel id="about-story" data-theme="light" className="mfs-section mfs-story-panel">
-        <div className="section-container mfs-scatter-layout">
+      <Panel
+        id="about-story"
+        theme="light"
+        bg="topo"
+        transitionIn="none"
+        tall
+        label="Work Cards"
+        className="mfs-section mfs-story-panel"
+      >
+        <div data-panel-content className="section-container mfs-scatter-layout">
           <div className="mfs-sticky-col">
             <p className="section-kicker">About &amp; Selected Captions</p>
             <div className="mfs-quote-block">
@@ -163,6 +180,13 @@ export default function MessageFromSumit() {
                       aspectRatio={card.aspectRatio}
                       tone={card.tone}
                       badge={card.badge}
+                      imageSrc={card.imageSrc}
+                      imageWidth={card.imageWidth}
+                      imageHeight={card.imageHeight}
+                      imageFit={card.imageFit}
+                      imageBg={card.imageBg}
+                      lightOverlay={card.lightOverlay}
+                      imageObjectPosition={card.imageObjectPosition || (card.imageFit === 'contain' ? 'center' : 'center 22%')}
                       showCaption={false}
                       className="mfs-scatter-media"
                     />

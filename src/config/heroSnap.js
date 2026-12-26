@@ -1,102 +1,182 @@
-// Shared coordinator between Hero snap-out controller, Navbar, ScrollHUD, HeroSwap, and MessageFromSumit.
+import { MOTION } from './motion';
+import {
+  goTo,
+  setMenuOverlayOpen,
+  subscribeEngineState,
+  getEngineState,
+} from '../lib/scroll/engine';
 
-let goToHandler = null;
-let heroActive = true;
-let heroDarkHeader = false;
-let heroSwapPaused = false;
-let menuSnapPaused = false;
-let activePanelId = 'home';
+export const SNAP_LABELS = {
+  0: 'Hero',
+  0.4: 'Featured Frame',
+  0.92: 'Signature',
+};
 
-const activeListeners = new Set();
-const activePanelListeners = new Set();
+const listeners = new Set();
 const headerDarkListeners = new Set();
-const swapPauseListeners = new Set();
-const nextRevealListeners = new Set();
+const heroActiveListeners = new Set();
+const heroSwapPausedListeners = new Set();
+const activePanelListeners = new Set();
+const heroRevealListeners = new Set();
 
-export function setActivePanelId(id) {
-  if (!id || activePanelId === id) return;
-  activePanelId = id;
-  activePanelListeners.forEach((cb) => cb(id));
-}
+const heroSnapState = {
+  progress: 0,
+  isDarkHeader: false,
+  heroPanelActive: true,
+  heroSwapPaused: false,
+  pointerDisabled: false,
+  activeStop: 0,
+  menuPaused: false,
+  activePanelId: 'home',
+};
 
-export function getActivePanelId() {
-  return activePanelId;
-}
-
-export function subscribeActivePanelId(cb) {
-  activePanelListeners.add(cb);
-  cb(activePanelId);
-  return () => activePanelListeners.delete(cb);
-}
-
-export function setMenuSnapPaused(val) {
-  menuSnapPaused = Boolean(val);
-}
-
-export function isMenuSnapPaused() {
-  return menuSnapPaused;
-}
-
-export function registerHeroSnapGoTo(fn) {
-  goToHandler = fn;
-  return () => {
-    if (goToHandler === fn) goToHandler = null;
-  };
-}
-
-export function goToPanel(target, offset = 0) {
-  if (goToHandler) {
-    goToHandler(target, offset);
-    return true;
+// Keep activePanelId synchronized with the master scroll engine
+subscribeEngineState((state) => {
+  const activePanel = state.panels?.[state.activeIndex];
+  const nextId = activePanel?.id;
+  if (nextId && nextId !== heroSnapState.activePanelId) {
+    heroSnapState.activePanelId = nextId;
+    activePanelListeners.forEach((fn) => fn(nextId));
   }
-  return false;
+});
+
+function notify() {
+  const snapshot = { ...heroSnapState };
+  listeners.forEach((fn) => fn(snapshot));
+}
+
+export function getHeroSnapState() {
+  return { ...heroSnapState };
+}
+
+export function subscribeHeroSnap(fn) {
+  if (typeof fn !== 'function') return () => {};
+  listeners.add(fn);
+  fn(getHeroSnapState());
+  return () => listeners.delete(fn);
+}
+
+export function setHeaderHeroDark(isDark) {
+  const next = Boolean(isDark);
+  if (heroSnapState.isDarkHeader === next) return;
+  heroSnapState.isDarkHeader = next;
+  headerDarkListeners.forEach((fn) => fn(next));
+  notify();
+}
+
+export function isHeaderHeroDark() {
+  return heroSnapState.isDarkHeader;
+}
+
+export function subscribeHeaderHeroDark(fn) {
+  if (typeof fn !== 'function') return () => {};
+  headerDarkListeners.add(fn);
+  fn(heroSnapState.isDarkHeader);
+  return () => headerDarkListeners.delete(fn);
+}
+
+export function setHeroPanelActive(isActive) {
+  const next = Boolean(isActive);
+  if (heroSnapState.heroPanelActive === next) return;
+  heroSnapState.heroPanelActive = next;
+  heroActiveListeners.forEach((fn) => fn(next));
+  notify();
 }
 
 export function isHeroPanelActive() {
-  return heroActive;
+  return heroSnapState.heroPanelActive;
 }
 
-export function setHeroPanelActive(val) {
-  if (heroActive === val) return;
-  heroActive = val;
-  activeListeners.forEach((cb) => cb(val));
+export function subscribeHeroActive(fn) {
+  if (typeof fn !== 'function') return () => {};
+  heroActiveListeners.add(fn);
+  fn(heroSnapState.heroPanelActive);
+  return () => heroActiveListeners.delete(fn);
 }
 
-export function subscribeHeroActive(cb) {
-  activeListeners.add(cb);
-  cb(heroActive);
-  return () => activeListeners.delete(cb);
+export function setHeroSwapPaused(paused) {
+  const next = Boolean(paused);
+  if (heroSnapState.heroSwapPaused === next) return;
+  heroSnapState.heroSwapPaused = next;
+  heroSwapPausedListeners.forEach((fn) => fn(next));
+  notify();
 }
 
-export function setHeaderHeroDark(val) {
-  if (heroDarkHeader === val) return;
-  heroDarkHeader = val;
-  headerDarkListeners.forEach((cb) => cb(val));
+export function subscribeHeroSwapPaused(fn) {
+  if (typeof fn !== 'function') return () => {};
+  heroSwapPausedListeners.add(fn);
+  fn(heroSnapState.heroSwapPaused);
+  return () => heroSwapPausedListeners.delete(fn);
 }
 
-export function subscribeHeaderHeroDark(cb) {
-  headerDarkListeners.add(cb);
-  cb(heroDarkHeader);
-  return () => headerDarkListeners.delete(cb);
+export function setActivePanelId(id) {
+  if (!id || heroSnapState.activePanelId === id) return;
+  heroSnapState.activePanelId = id;
+  activePanelListeners.forEach((fn) => fn(id));
 }
 
-export function setHeroSwapPaused(val) {
-  if (heroSwapPaused === val) return;
-  heroSwapPaused = val;
-  swapPauseListeners.forEach((cb) => cb(val));
-}
-
-export function subscribeHeroSwapPaused(cb) {
-  swapPauseListeners.add(cb);
-  cb(heroSwapPaused);
-  return () => swapPauseListeners.delete(cb);
-}
-
-export function onHeroNextPanelReveal(cb) {
-  nextRevealListeners.add(cb);
-  return () => nextRevealListeners.delete(cb);
+export function subscribeActivePanelId(fn) {
+  if (typeof fn !== 'function') return () => {};
+  activePanelListeners.add(fn);
+  fn(heroSnapState.activePanelId);
+  return () => activePanelListeners.delete(fn);
 }
 
 export function emitHeroNextPanelReveal() {
-  nextRevealListeners.forEach((cb) => cb());
+  heroRevealListeners.forEach((fn) => fn());
 }
+
+export function updateHeroSnapProgress(progress) {
+  const clamped = Math.max(0, Math.min(1, progress));
+  const darkStart = MOTION.heroExit?.headerDarkStart ?? 0.14;
+  const pointerCut = MOTION.heroExit?.pointerDisableProgress ?? 0.03;
+  const stops = MOTION.heroExit?.snapStops ?? [0, 0.4, 0.92];
+
+  let nearest = stops[0];
+  let bestDist = Infinity;
+  stops.forEach((s) => {
+    const d = Math.abs(clamped - s);
+    if (d < bestDist) {
+      bestDist = d;
+      nearest = s;
+    }
+  });
+
+  heroSnapState.progress = clamped;
+  heroSnapState.pointerDisabled = clamped > pointerCut;
+  heroSnapState.activeStop = nearest;
+  setHeaderHeroDark(clamped >= darkStart);
+  setHeroSwapPaused(clamped > pointerCut);
+  notify();
+}
+
+export function setMenuSnapPaused(paused) {
+  heroSnapState.menuPaused = Boolean(paused);
+  setMenuOverlayOpen(heroSnapState.menuPaused);
+  notify();
+}
+
+export function isMenuSnapPaused() {
+  return heroSnapState.menuPaused;
+}
+
+export function registerHeroSnapGoTo() {
+  // Navigation is registered centrally by src/lib/scroll/engine.js
+  return () => {};
+}
+
+export function goToHeroStop(stopFraction) {
+  return goTo('home', {
+    snapFraction: stopFraction,
+    duration: MOTION.snapEngine?.goToDuration ?? 1.1,
+  });
+}
+
+export function goToPanel(targetIdOrEl, offset = 0) {
+  return goTo(targetIdOrEl, {
+    offset,
+    duration: MOTION.snapEngine?.goToDuration ?? 1.1,
+  });
+}
+
+export { subscribeEngineState, getEngineState };

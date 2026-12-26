@@ -1,25 +1,34 @@
-import { useState } from 'react';
+import { Suspense, lazy, useCallback, useState } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Home from './pages/Home';
-import ProjectDetail from './pages/ProjectDetail';
-import NotFound from './pages/NotFound';
 import Preloader from './components/layout/Preloader';
 import Navbar from './components/layout/Navbar';
 import SmoothScroll from './components/ui/SmoothScroll';
-import CustomCursor from './components/ui/CustomCursor';
 import ScrollHUD from './components/ui/ScrollHUD';
 import { ToastProvider } from './components/ui/Toast';
 import { RouteTransitionProvider } from './components/ui/RouteTransition';
+import { ResumeViewerProvider } from './components/ui/ResumeViewer';
 import { refreshScrollTriggers } from './config/motion';
 
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+
+function isIntroSkipped() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return new URLSearchParams(window.location.search).get('skipIntro') === '1';
+  } catch {
+    return false;
+  }
+}
+
 function PortfolioShell() {
-  const [preloaderDone, setPreloaderDone] = useState(() => {
-    try {
-      return Boolean(sessionStorage.getItem('sv_preloaded'));
-    } catch {
-      return true;
-    }
-  });
+  const [preloaderDone, setPreloaderDone] = useState(() => isIntroSkipped());
+
+  const handlePreloaderComplete = useCallback(() => {
+    setPreloaderDone(true);
+    refreshScrollTriggers();
+  }, []);
 
   return (
     <>
@@ -27,24 +36,22 @@ function PortfolioShell() {
         Skip to main content
       </a>
 
-      <Preloader
-        onComplete={() => {
-          setPreloaderDone(true);
-          refreshScrollTriggers();
-        }}
-      />
+      <Preloader onComplete={handlePreloaderComplete} />
 
       <Navbar preloaderDone={preloaderDone} />
       <ScrollHUD />
-      <CustomCursor />
 
       <SmoothScroll>
-        <Routes>
-          <Route path="/" element={<Home preloaderDone={preloaderDone} />} />
-          <Route path="/project/:id" element={<ProjectDetail />} />
-          <Route path="/projects/:id" element={<ProjectDetail />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <div id="app-shell-content">
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path="/" element={<Home preloaderDone={preloaderDone} />} />
+              <Route path="/project/:id" element={<ProjectDetail />} />
+              <Route path="/projects/:id" element={<ProjectDetail />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </div>
       </SmoothScroll>
     </>
   );
@@ -55,7 +62,9 @@ function App() {
     <BrowserRouter>
       <ToastProvider>
         <RouteTransitionProvider>
-          <PortfolioShell />
+          <ResumeViewerProvider>
+            <PortfolioShell />
+          </ResumeViewerProvider>
         </RouteTransitionProvider>
       </ToastProvider>
     </BrowserRouter>

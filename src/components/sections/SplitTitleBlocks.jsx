@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import MediaSlot from '../ui/MediaSlot';
 import { scrollToTarget } from '../../config/motion';
-import Panel from '../ui/Panel';
 import RollingText from '../ui/RollingText';
 import { useSplitWorkScroll } from '../../hooks/scroll/useSelectedWorkScroll';
 
@@ -33,10 +32,9 @@ export default function SplitTitleBlocks() {
   useSplitWorkScroll(sectionRef);
 
   return (
-    <Panel
+    <section
       ref={sectionRef}
       id="split-titles"
-      data-theme="light"
       className="split-blocks-section topo-bg"
       aria-label="Work pathways"
     >
@@ -48,6 +46,10 @@ export default function SplitTitleBlocks() {
             aspectRatio="3 / 4"
             tone="night"
             badge="01"
+            imageSrc="/projects/production-storefronts-poster.webp"
+            imageWidth={831}
+            imageHeight={1175}
+            imageObjectPosition="center 22%"
             accentOutline
           />
         </div>
@@ -102,10 +104,14 @@ export default function SplitTitleBlocks() {
             aspectRatio="3 / 4"
             tone="forest"
             badge="02"
+            imageSrc="/projects/open-source-lab-poster.webp"
+            imageWidth={1024}
+            imageHeight={1536}
+            imageObjectPosition="center"
             accentOutline
           />
         </div>
       </div>
-    </Panel>
+    </section>
   );
 }

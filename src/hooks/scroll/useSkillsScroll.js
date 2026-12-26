@@ -5,7 +5,9 @@ import {
   SplitText,
   MOTION,
   getQuery,
+  getLenisInstance,
 } from '../../config/motion';
+import { usePanelReveal } from './usePanelReveal';
 
 /**
  * Skills section scroll & hover effects:
@@ -15,6 +17,8 @@ import {
  * - Desktop-only card dim & pill lift hovers.
  */
 export function useSkillsScroll(sectionRef, outlineTrackRef) {
+  usePanelReveal(sectionRef);
+
   useGSAP(
     () => {
       const root = sectionRef.current;
@@ -98,34 +102,41 @@ export function useSkillsScroll(sectionRef, outlineTrackRef) {
             },
           });
 
-          // Outline marquee track reacting to scroll velocity
+          // Outline marquee track reacting cleanly to Lenis velocity (paused offscreen, zero global triggers)
           let cleanOutline = null;
           if (track) {
             let singleWidth = track.scrollWidth / 2 || 900;
             let wrapX = gsap.utils.wrap(-singleWidth, 0);
             let offset = 0;
-            const speedState = { mult: 1 };
-            const speedTo = gsap.quickTo(speedState, 'mult', { duration: 0.5, ease: MOTION.ease.out });
-            let idleTimer = null;
+            let mult = 1;
+            let isOutlineVisible = false;
+            const setTrackX = gsap.quickSetter(track, 'x', 'px');
 
             const tick = () => {
+              if (!isOutlineVisible) return;
               const dt = gsap.ticker.deltaRatio() / 60;
-              offset -= 32 * speedState.mult * dt;
-              gsap.set(track, { x: wrapX(offset) });
+              const lenis = getLenisInstance();
+              const v = lenis ? lenis.velocity : 0;
+              const targetMult =
+                Math.abs(v) > 0.25 ? (v >= 0 ? 1 : -1) + gsap.utils.clamp(-3.5, 3.5, v * 0.22) : 1;
+              mult += (targetMult - mult) * 0.12;
+              offset -= 32 * mult * dt;
+              setTrackX(wrapX(offset));
             };
             gsap.ticker.add(tick);
 
-            const velTrig = ScrollTrigger.create({
-              start: 0,
-              end: 'max',
-              onUpdate: (self) => {
-                const vel = self.getVelocity();
-                if (Math.abs(vel) < 35) return;
-                speedTo(self.direction + gsap.utils.clamp(-3.5, 3.5, vel / 550));
-                clearTimeout(idleTimer);
-                idleTimer = setTimeout(() => speedTo(1), 240);
-              },
-            });
+            let visObs = null;
+            if (typeof IntersectionObserver !== 'undefined') {
+              visObs = new IntersectionObserver(
+                (entries) => {
+                  isOutlineVisible = Boolean(entries[0]?.isIntersecting);
+                },
+                { rootMargin: '200px 0px' }
+              );
+              visObs.observe(track.parentElement || track);
+            } else {
+              isOutlineVisible = true;
+            }
 
             const onResize = () => {
               const next = track.scrollWidth / 2;
@@ -137,9 +148,8 @@ export function useSkillsScroll(sectionRef, outlineTrackRef) {
             window.addEventListener('resize', onResize);
 
             cleanOutline = () => {
-              clearTimeout(idleTimer);
+              visObs?.disconnect();
               gsap.ticker.remove(tick);
-              velTrig.kill();
               window.removeEventListener('resize', onResize);
               gsap.set(track, { clearProps: 'transform' });
             };

@@ -1,12 +1,12 @@
 import {
   gsap,
   useGSAP,
-  ScrollTrigger,
   SplitText,
   MOTION,
   getQuery,
   getLenisInstance,
 } from '../../config/motion';
+import { usePanelReveal } from './usePanelReveal';
 
 /**
  * Step 9 — Contact & Footer scroll effects:
@@ -16,6 +16,8 @@ import {
  * - Orbit seal spins faster with Lenis / scroll velocity.
  */
 export function useFooterScroll(footerRef, orbitRef, frameRef) {
+  usePanelReveal(footerRef, { skipLeave: true });
+
   useGSAP(
     () => {
       const root = footerRef.current;
@@ -44,21 +46,8 @@ export function useFooterScroll(footerRef, orbitRef, frameRef) {
             return undefined;
           }
 
-          let frameTween = null;
-          if (frameEl) {
-            gsap.set(frameEl, { opacity: 0, clipPath: 'inset(100% 0% 0% 0%)' });
-            frameTween = gsap.to(frameEl, {
-              opacity: 1,
-              clipPath: 'inset(0% 0% 0% 0%)',
-              ease: MOTION.ease.scrub,
-              scrollTrigger: {
-                trigger: root,
-                start: 'top 85%',
-                end: 'top 25%',
-                scrub: true,
-              },
-            });
-          }
+          const frameTween = null;
+          void frameEl;
 
           gsap.from('.footer-col', {
             y: 26,
@@ -141,34 +130,43 @@ export function useFooterScroll(footerRef, orbitRef, frameRef) {
 
           let orbitClean = null;
           if (orbitRef.current) {
+            let orbitVisible = false;
+            let spinRate = 1;
             const spinTween = gsap.to(orbitRef.current, {
               rotation: 360,
               duration: 18,
               repeat: -1,
               ease: 'none',
+              paused: true,
             });
-            let velReset = null;
-            const velTrig = ScrollTrigger.create({
-              start: 0,
-              end: 'max',
-              onUpdate: (self) => {
-                const lenisVel = getLenisInstance()?.velocity;
-                const vel = Math.abs(lenisVel ? lenisVel * 60 : self.getVelocity());
-                if (vel < 40) return;
-                gsap.to(spinTween, {
-                  timeScale: gsap.utils.clamp(1, 6, 1 + vel / 450),
-                  duration: 0.35,
-                  overwrite: 'auto',
-                });
-                clearTimeout(velReset);
-                velReset = setTimeout(() => {
-                  gsap.to(spinTween, { timeScale: 1, duration: 0.8, ease: MOTION.ease.out });
-                }, 240);
-              },
-            });
+            const syncOrbitVel = () => {
+              if (!orbitVisible) return;
+              const vel = Math.abs(getLenisInstance()?.velocity || 0) * 60;
+              const target = vel > 40 ? gsap.utils.clamp(1, 6, 1 + vel / 450) : 1;
+              spinRate += (target - spinRate) * 0.14;
+              spinTween.timeScale(spinRate);
+            };
+            gsap.ticker.add(syncOrbitVel);
+
+            let visObs = null;
+            if (typeof IntersectionObserver !== 'undefined') {
+              visObs = new IntersectionObserver(
+                (entries) => {
+                  orbitVisible = Boolean(entries[0]?.isIntersecting);
+                  if (orbitVisible) spinTween.play();
+                  else spinTween.pause();
+                },
+                { rootMargin: '250px 0px' }
+              );
+              visObs.observe(root);
+            } else {
+              orbitVisible = true;
+              spinTween.play();
+            }
+
             orbitClean = () => {
-              clearTimeout(velReset);
-              velTrig.kill();
+              visObs?.disconnect();
+              gsap.ticker.remove(syncOrbitVel);
               spinTween.kill();
             };
           }

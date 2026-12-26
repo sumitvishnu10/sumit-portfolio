@@ -27,7 +27,7 @@ const SECTIONS = [
   'experience',
   'skills',
   'certifications',
-  'nyxora',
+  'celebrate',
   'contact',
 ];
 

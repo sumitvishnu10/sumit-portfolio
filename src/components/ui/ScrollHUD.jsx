@@ -1,98 +1,83 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowUp } from 'lucide-react';
-import { gsap, useGSAP, ScrollTrigger, MOTION, scrollToTarget } from '../../config/motion';
-import { goToPanel } from '../../config/heroSnap';
+import { MOTION } from '../../config/motion';
+import {
+  getEngineState,
+  subscribeEngineState,
+  subscribeScrollProgress,
+  goTo,
+} from '../../lib/scroll/engine';
 
-/**
- * Global 2px accent scroll progress bar, back-to-top button with SVG progress
- * ring (>600px), and subtle film grain overlay.
- */
 export default function ScrollHUD() {
-  const hudRef = useRef(null);
-  const progressBarRef = useRef(null);
-  const ringCircleRef = useRef(null);
-  const ringSvgRef = useRef(null);
-  const [showBackTop, setShowBackTop] = useState(false);
+  const bgLayerRef = useRef(null);
+  const progressFillRef = useRef(null);
+  const backToTopRef = useRef(null);
 
-  const circumference = 2 * Math.PI * 19;
+  useEffect(() => {
+    const initial = getEngineState();
+    if (bgLayerRef.current) {
+      bgLayerRef.current.dataset.activeBg = initial.activeBg || 'topo';
+    }
 
-  useGSAP(
-    () => {
-      const progressTrig = ScrollTrigger.create({
-        start: 0,
-        end: 'max',
-        onUpdate: (self) => {
-          const p = self.progress;
-          if (progressBarRef.current) {
-            gsap.set(progressBarRef.current, { scaleX: p });
-          }
-          if (ringCircleRef.current) {
-            ringCircleRef.current.style.strokeDashoffset = `${circumference * (1 - p)}`;
-          }
-          if (ringSvgRef.current) {
-            gsap.set(ringSvgRef.current, { rotation: p * 360 });
-          }
-          const shouldShowTop = window.scrollY > MOTION.distances.backToTopThreshold;
-          setShowBackTop((prev) => (prev === shouldShowTop ? prev : shouldShowTop));
-        },
-      });
+    const unsubState = subscribeEngineState((next) => {
+      if (bgLayerRef.current) {
+        const bg = next.activeBg || 'topo';
+        if (bgLayerRef.current.dataset.activeBg !== bg) {
+          bgLayerRef.current.dataset.activeBg = bg;
+        }
+      }
+    });
 
-      return () => {
-        progressTrig.kill();
-      };
-    },
-    { scope: hudRef }
-  );
+    const unsubProgress = subscribeScrollProgress((progress, scrollY) => {
+      if (progressFillRef.current) {
+        progressFillRef.current.style.transform = `scaleX(${progress})`;
+      }
+      if (backToTopRef.current) {
+        backToTopRef.current.classList.toggle(
+          'is-visible',
+          scrollY > MOTION.distances.backToTopThreshold
+        );
+      }
+    });
+
+    return () => {
+      unsubState();
+      unsubProgress();
+    };
+  }, []);
 
   return (
-    <div ref={hudRef} className="scroll-hud-layer">
-      {/* 2px top accent scroll progress bar */}
-      <div className="scroll-progress-track" aria-hidden="true">
-        <div ref={progressBarRef} className="scroll-progress-fill" />
+    <>
+      {/* React Bits backdrop crossfade layer synced to panel data-bg */}
+      <div ref={bgLayerRef} className="site-bg-layer" data-active-bg="topo" aria-hidden="true">
+        <div className="site-bg-layer__topo" />
+        <div className="site-bg-layer__grid" />
       </div>
 
-      {/* Global film-grain overlay (<= 0.04 opacity) */}
-      {MOTION.toggles.grain && <div className="ambient-grain-overlay" aria-hidden="true" />}
+      {/* Top 2px accent progress bar */}
+      <div className="scroll-progress-track" aria-hidden="true">
+        <div
+          ref={progressFillRef}
+          className="scroll-progress-fill"
+          style={{ transform: 'scaleX(0)' }}
+        />
+      </div>
 
-      {/* Back to top with SVG progress ring after 600px */}
+      {/* Subtle ambient grain */}
+      <div className="ambient-grain-overlay" aria-hidden="true" />
+
+      {/* Back to top */}
       <button
+        ref={backToTopRef}
         type="button"
-        onClick={() => {
-          if (!goToPanel('home', 0)) scrollToTarget(0);
-        }}
-        aria-label="Back to top"
-        className={`back-to-top-btn ${showBackTop ? 'is-visible' : ''}`}
+        className="back-to-top-btn"
+        onClick={() => goTo(0)}
+        aria-label="Scroll back to top"
+        data-cursor="interactive"
+        data-cursor-label="TOP"
       >
-        <svg
-          ref={ringSvgRef}
-          className="back-to-top-ring"
-          viewBox="0 0 44 44"
-          width="44"
-          height="44"
-          aria-hidden="true"
-        >
-          <circle
-            className="back-to-top-track"
-            cx="22"
-            cy="22"
-            r="19"
-            fill="none"
-            strokeWidth="2"
-          />
-          <circle
-            ref={ringCircleRef}
-            className="back-to-top-arc"
-            cx="22"
-            cy="22"
-            r="19"
-            fill="none"
-            strokeWidth="2"
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference}
-          />
-        </svg>
-        <ArrowUp size={16} className="back-to-top-icon" aria-hidden="true" />
+        <ArrowUp size={18} strokeWidth={2.2} />
       </button>
-    </div>
+    </>
   );
 }

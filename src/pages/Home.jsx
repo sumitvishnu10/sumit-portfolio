@@ -7,118 +7,68 @@ import ProjectsHallOfFame from '../components/sections/ProjectsHallOfFame';
 import GithubProjects from '../components/sections/GithubProjects';
 import FeatureBanner from '../components/sections/FeatureBanner';
 import SkillsAndCerts from '../components/sections/SkillsAndCerts';
-import NyxoraSocials from '../components/sections/NyxoraSocials';
+import CelebrateSection from '../components/sections/CelebrateSection';
 import Footer from '../components/layout/Footer';
 import {
-  gsap,
-  useGSAP,
-  MOTION,
-  refreshScrollTriggers,
   scrollToTarget,
-  getQuery,
 } from '../config/motion';
+import Panel from '../components/ui/Panel';
+import { useScrollEngine } from '../lib/scroll/engine';
 import { useHeroScroll } from '../hooks/scroll/useHeroScroll';
-import { useThemeController } from '../hooks/scroll/useThemeController';
 import { useVelocitySkew } from '../hooks/scroll/useVelocitySkew';
 
 export default function Home({ preloaderDone = true }) {
   const location = useLocation();
   const pageRef = useRef(null);
 
+  useScrollEngine(pageRef, preloaderDone);
   useHeroScroll(pageRef, preloaderDone);
-  useThemeController(pageRef);
   useVelocitySkew(pageRef);
 
   useEffect(() => {
     document.title = 'Sumit Vishnu | Full-Stack Developer';
-    let cancelled = false;
-    const safeRefresh = () => {
-      if (!cancelled) refreshScrollTriggers();
-    };
-
-    document.fonts?.ready.then(safeRefresh);
-    window.addEventListener('load', safeRefresh);
-
-    const imgs = Array.from(document.querySelectorAll('#main-content img'));
-    const pendingImgs = imgs.filter((img) => !img.complete);
-    pendingImgs.forEach((img) => {
-      img.addEventListener('load', safeRefresh, { once: true });
-      img.addEventListener('error', safeRefresh, { once: true });
-    });
-
-    const dataTimer = setTimeout(safeRefresh, 180);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(dataTimer);
-      window.removeEventListener('load', safeRefresh);
-      pendingImgs.forEach((img) => {
-        img.removeEventListener('load', safeRefresh);
-        img.removeEventListener('error', safeRefresh);
-      });
-    };
-  }, [preloaderDone]);
+  }, []);
 
   useEffect(() => {
-    const targetId = location.state?.scrollTo || (location.hash ? location.hash.slice(1) : null);
+    const targetId = location.state?.scrollTo || null;
     if (!targetId) return undefined;
 
     const timer = setTimeout(() => {
-      scrollToTarget(targetId, 0);
+      scrollToTarget(targetId, 0, { immediate: true });
     }, 120);
+    const settleTimer = setTimeout(() => {
+      scrollToTarget(targetId, 0, { immediate: true });
+    }, 700);
 
-    return () => clearTimeout(timer);
-  }, [location.state, location.hash]);
-
-  // Subtle stacked scale exit on non-pinned panels (desktop only)
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-
-      mm.add(getQuery('desktop'), () => {
-        const overlapSelectors = [
-          { section: '#about-story', inner: '.section-container' },
-          { section: '#opensource', inner: '.section-container' },
-          { section: '#experience', inner: '.fb-layout' },
-          { section: '#nyxora', inner: '.section-container' },
-        ];
-
-        const overlapTweens = overlapSelectors.map(({ section, inner }) => {
-          const sec = pageRef.current?.querySelector(section);
-          const target = sec?.querySelector(inner);
-          if (!sec || !target) return null;
-          return gsap.to(target, {
-            scale: 0.96,
-            opacity: 0.88,
-            transformOrigin: 'center bottom',
-            ease: MOTION.ease.scrub,
-            scrollTrigger: {
-              trigger: sec,
-              start: 'bottom 60%',
-              end: 'bottom top',
-              scrub: true,
-            },
-          });
-        });
-
-        refreshScrollTriggers();
-        return () => overlapTweens.forEach((t) => t?.kill());
-      });
-    },
-    { scope: pageRef }
-  );
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(settleTimer);
+    };
+  }, [location.state]);
 
   return (
     <div ref={pageRef} className="lando-page">
       <main id="main-content">
         <Hero preloaderDone={preloaderDone} />
         <MessageFromSumit />
-        <SplitTitleBlocks />
+        <Panel
+          id="selected-work"
+          theme="light"
+          bg="topo"
+          transitionIn="sheet"
+          tall
+          label="Selected Work"
+          className="selected-work-panel bg-light"
+        >
+          <div data-panel-content>
+            <SplitTitleBlocks />
+            <GithubProjects />
+          </div>
+        </Panel>
         <ProjectsHallOfFame />
-        <GithubProjects />
         <FeatureBanner />
         <SkillsAndCerts />
-        <NyxoraSocials />
+        <CelebrateSection />
       </main>
 
       <Footer />

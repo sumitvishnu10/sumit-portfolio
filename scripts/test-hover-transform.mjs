@@ -37,6 +37,9 @@ async function main() {
     const page = await context.newPage();
 
     const errors = [];
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/css', body: '' })
+    );
     page.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
@@ -50,7 +53,7 @@ async function main() {
       }
     });
 
-    await page.goto(`${url}/`, { waitUntil: 'load', timeout: 30000 });
+    await page.goto(`${url}/?skipIntro=1`, { waitUntil: 'load', timeout: 30000 });
     await page.evaluate(() => document.fonts?.ready);
     await page.waitForFunction(() => Boolean(window.__heroSwapTl), { timeout: 10000 });
     await page.waitForTimeout(1600);
@@ -65,33 +68,33 @@ async function main() {
     await page.screenshot({ path: path.join(outDir, '01-rest-portrait.png') });
     console.log('Rest:', JSON.stringify(restState));
 
-    // 2. Real mouse hover enter onto center face/chest -> fast wrap to Moon Knight
+    // 2. Real mouse hover enter onto center face/chest -> fast & smooth wrap to Moon Knight
     await page.mouse.move(640, 360, { steps: 6 });
-    await page.waitForTimeout(650);
+    await page.waitForTimeout(520);
     const holdState = await page.evaluate(() => window.__heroSwapTl.getState());
     if (!holdState.hovered || holdState.progress < 0.99) {
-      throw new Error(`Fast hover wrap did not settle in 650ms: ${JSON.stringify(holdState)}`);
+      throw new Error(`Fast hover wrap did not settle in 520ms: ${JSON.stringify(holdState)}`);
     }
     await page.screenshot({ path: path.join(outDir, '02-hover-moonknight.png') });
-    console.log('Hover hold (650ms):', JSON.stringify(holdState));
+    console.log('Hover hold (520ms):', JSON.stringify(holdState));
 
-    // 3. Real mouse leave -> fast smoke & ribbons dissolve back to portrait
+    // 3. Real mouse leave -> fast & smooth smoke & ribbons dissolve back to portrait
     await page.mouse.move(40, 160, { steps: 6 });
-    await page.waitForTimeout(760);
+    await page.waitForTimeout(600);
     const endState = await page.evaluate(() => window.__heroSwapTl.getState());
     if (endState.hovered || endState.progress > 0.01) {
-      throw new Error(`Fast leave smoke did not restore in 760ms: ${JSON.stringify(endState)}`);
+      throw new Error(`Fast leave smoke did not restore in 600ms: ${JSON.stringify(endState)}`);
     }
     await page.screenshot({ path: path.join(outDir, '03-leave-restored.png') });
-    console.log('Leave restored (760ms):', JSON.stringify(endState));
+    console.log('Leave restored (600ms):', JSON.stringify(endState));
 
-    // 3b. Rapid mid-flight interrupt test (enter 220ms -> leave 150ms -> enter 950ms)
+    // 3b. Rapid mid-flight interrupt test (enter 160ms -> leave 120ms -> enter 550ms)
     await page.mouse.move(640, 360);
-    await page.waitForTimeout(220);
+    await page.waitForTimeout(160);
     await page.mouse.move(40, 120);
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(120);
     await page.mouse.move(640, 360);
-    await page.waitForTimeout(950);
+    await page.waitForTimeout(550);
     const interruptState = await page.evaluate(() => window.__heroSwapTl?.getState?.());
     console.log('Rapid interrupt hover state:', JSON.stringify(interruptState));
     if (!interruptState || !interruptState.hovered || interruptState.progress < 0.99) {

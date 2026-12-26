@@ -8,7 +8,7 @@ import { EXPERIENCE } from '../../data/experience';
 import { CERTIFICATIONS } from '../../data/certifications';
 import { SOCIAL_LINKS } from '../../config/links';
 import { MOTION, shouldReduceMotion, scrollToTarget } from '../../config/motion';
-import { useSplitText } from '../../hooks/useSplitText';
+import Panel from '../ui/Panel';
 import { useTilt } from '../../hooks/useTilt';
 import { useMagnetic } from '../../hooks/useMagnetic';
 import { useHallOfFameScroll } from '../../hooks/scroll/useHallOfFameScroll';
@@ -34,6 +34,13 @@ const ALL_HOF_ITEMS = [
     tech: p.tech,
     liveUrl: p.liveUrl,
     repoUrl: p.repoUrl,
+    imageSrc: p.cardImageSrc || p.imageSrc,
+    imageWidth: p.cardImageWidth || p.imageWidth,
+    imageHeight: p.cardImageHeight || p.imageHeight,
+    imageFit: p.cardImageFit || p.imageFit,
+    imageObjectPosition: p.cardObjectPosition,
+    imageBg: p.cardImageBg !== undefined ? p.cardImageBg : p.imageBg,
+    lightOverlay: p.cardLightOverlay !== undefined ? p.cardLightOverlay : p.lightOverlay,
     tone: CARD_TONES[p.id] || 'forest',
     detailPath: `/projects/${p.id}`,
   })),
@@ -48,6 +55,12 @@ const ALL_HOF_ITEMS = [
     tech: exp.tech.slice(0, 4),
     liveUrl: exp.liveUrl,
     repoUrl: null,
+    imageSrc: exp.cardImageSrc,
+    imageWidth: exp.cardImageWidth,
+    imageHeight: exp.cardImageHeight,
+    imageFit: exp.cardImageFit,
+    imageBg: exp.cardImageBg,
+    lightOverlay: exp.cardLightOverlay,
     tone: idx === 0 ? 'night' : 'sunset',
     anchorTarget: 'experience',
   })),
@@ -82,10 +95,11 @@ export default function ProjectsHallOfFame() {
   const [flippedId, setFlippedId] = useState(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isMobileCarousel, setIsMobileCarousel] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 1024 || shouldReduceMotion() : false
+    typeof window !== 'undefined'
+      ? !window.matchMedia(MOTION.queries.desktop).matches || shouldReduceMotion()
+      : false
   );
 
-  useSplitText(sectionRef, '.hof-heading', { start: 'top 85%' });
   useTilt(sectionRef, '.hof-card', {
     innerSelector: '.hof-card-inner',
     maxTilt: MOTION.distances.tiltMax,
@@ -93,14 +107,17 @@ export default function ProjectsHallOfFame() {
   useMagnetic(sectionRef, '[data-magnetic]');
 
   useEffect(() => {
+    const desktopMq = window.matchMedia(MOTION.queries.desktop);
     const rm = window.matchMedia(MOTION.queries.reduced);
     const updateMode = () => {
-      setIsMobileCarousel(window.innerWidth < 1024 || shouldReduceMotion());
+      setIsMobileCarousel(!desktopMq.matches || shouldReduceMotion());
     };
     updateMode();
+    desktopMq.addEventListener('change', updateMode);
     window.addEventListener('resize', updateMode);
     rm.addEventListener('change', updateMode);
     return () => {
+      desktopMq.removeEventListener('change', updateMode);
       window.removeEventListener('resize', updateMode);
       rm.removeEventListener('change', updateMode);
     };
@@ -136,7 +153,8 @@ export default function ProjectsHallOfFame() {
   };
 
   const handleCardTap = (e, id) => {
-    if (!isMobileCarousel) return;
+    const isCoarse = typeof window !== 'undefined' && window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    if (!isMobileCarousel && !isCoarse) return;
     if (e.target.closest('a, button')) return;
     setFlippedId((prev) => (prev === id ? null : id));
   };
@@ -158,6 +176,13 @@ export default function ProjectsHallOfFame() {
           badge={item.num}
           caption={item.title}
           subcaption={item.category}
+          imageSrc={item.imageSrc}
+          imageWidth={item.imageWidth}
+          imageHeight={item.imageHeight}
+          imageFit={item.imageFit}
+          imageBg={item.imageBg}
+          lightOverlay={item.lightOverlay}
+          imageObjectPosition={item.imageObjectPosition || (item.imageFit === 'contain' ? 'center' : 'center 22%')}
           showCaption={false}
           className="hof-media"
         />
@@ -178,6 +203,13 @@ export default function ProjectsHallOfFame() {
           badge={item.num}
           caption={item.title}
           subcaption={item.category}
+          imageSrc={item.imageSrc}
+          imageWidth={item.imageWidth}
+          imageHeight={item.imageHeight}
+          imageFit={item.imageFit}
+          imageBg={item.imageBg}
+          lightOverlay={item.lightOverlay}
+          imageObjectPosition={item.imageObjectPosition || (item.imageFit === 'contain' ? 'center' : 'center 22%')}
           showCaption={false}
           className="hof-media"
         />
@@ -272,25 +304,28 @@ export default function ProjectsHallOfFame() {
   };
 
   return (
-    <section
+    <Panel
       ref={sectionRef}
       id="projects"
-      data-theme="dark"
-      className="hof-section panel"
+      theme="dark"
+      bg="grid"
+      transitionIn="curtain"
+      label="Hall of Fame"
+      className="hof-section"
       aria-label="Featured projects and milestones showcase"
     >
       <div className="section-container hof-header">
         <div>
-          <p className="section-kicker" style={{ color: 'var(--accent)' }}>
+          <p className="section-kicker" data-reveal="eyebrow" style={{ color: 'var(--accent)' }}>
             Selected Archive · 01 — 09
           </p>
-          <h2 className="hof-heading">
-            Hall of <span className="hof-heading-serif">Fame</span>
+          <h2 className="hof-heading" data-reveal="heading">
+            Hall of <span className="hof-heading-serif accent-word">Fame</span>
           </h2>
         </div>
 
         <div className="hof-header-right">
-          <p className="hof-intro">
+          <p className="hof-intro" data-reveal="paragraph">
             Five featured client &amp; MERN builds alongside core engineering internships and
             certifications.
           </p>
@@ -353,6 +388,6 @@ export default function ProjectsHallOfFame() {
           ))}
         </div>
       </div>
-    </section>
+    </Panel>
   );
 }

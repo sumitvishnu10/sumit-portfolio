@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import Marquee from '../ui/Marquee';
+import Panel from '../ui/Panel';
 import RollingText from '../ui/RollingText';
 import { ALL_SKILLS, SKILLS } from '../../data/skills';
 import { EDUCATION } from '../../data/education';
@@ -33,15 +34,19 @@ export default function SkillsAndCerts() {
   useCertsScroll(sectionRef);
 
   return (
-    <section
+    <Panel
       ref={sectionRef}
       id="skills"
-      data-theme="grey"
-      className="sc-section panel"
+      theme="grey"
+      bg="topo"
+      transitionIn="fade"
+      tall
+      label="Skills"
+      className="sc-section"
       data-skill-count={RENDERED_COUNT === ALL_SKILLS.length ? RENDERED_COUNT : ALL_SKILLS.length}
     >
       {/* Light Band: Skills Marquee */}
-      <div className="sc-skills-band topo-bg">
+      <div data-panel-content className="sc-skills-band topo-bg">
         <div className="section-container sc-top">
           <div>
             <h2 className="sc-heading">
@@ -54,7 +59,7 @@ export default function SkillsAndCerts() {
           </div>
 
           <div className="sc-top-right">
-            <p className="sc-desc">
+            <p className="sc-desc" data-reveal="paragraph">
               Full-stack web development across Java, JavaScript, React, Node.js, Spring Boot,
               MongoDB, SQL, and computer vision with YOLOv8 and OpenCV.
             </p>
@@ -186,6 +191,6 @@ export default function SkillsAndCerts() {
           </div>
         </div>
       </div>
-    </section>
+    </Panel>
   );
 }

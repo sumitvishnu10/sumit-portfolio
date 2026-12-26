@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ArrowUpRight, Check, Copy, Loader2, Send, X } from 'lucide-react';
-import { SOCIAL_LINKS } from '../../config/links';
+import { SOCIAL_LINKS, RESUME_PATH } from '../../config/links';
 import githubData from '../../data/github-repos.json';
 import { SKILLS } from '../../data/skills';
 import { PROFILE } from '../../data/profile';
 import { scrollToTarget } from '../../config/motion';
 import { useMagnetic } from '../../hooks/useMagnetic';
 import { useFooterScroll } from '../../hooks/scroll/useFooterScroll';
-import { useToast } from '../../context/uiContexts';
+import { useToast, useResumeViewer } from '../../context/uiContexts';
+import Panel from '../ui/Panel';
 import MediaSlot from '../ui/MediaSlot';
 import Signature from '../ui/Signature';
 import RollingText from '../ui/RollingText';
@@ -41,6 +42,7 @@ export default function Footer() {
   const { showToast } = useToast();
 
   const [formOpen, setFormOpen] = useState(false);
+  const { openResume } = useResumeViewer();
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [status, setStatus] = useState('idle');
@@ -126,9 +128,18 @@ export default function Footer() {
   };
 
   return (
-    <footer ref={footerRef} id="contact" data-theme="dark" className="lando-footer panel">
+    <Panel
+      as="footer"
+      ref={footerRef}
+      id="contact"
+      theme="dark"
+      bg="grid"
+      transitionIn="curtain"
+      label="Contact"
+      className="lando-footer"
+    >
       <div ref={frameRef} className="footer-viewport-frame" aria-hidden="true" />
-      <div className="section-container footer-inner-content">
+      <div data-panel-content className="section-container footer-inner-content">
         {/* Large centered visual showcase block */}
         <div className="footer-center-slot">
           <MediaSlot
@@ -137,6 +148,10 @@ export default function Footer() {
             aspectRatio="16 / 6"
             tone="forest"
             badge="SV 26"
+            imageSrc="/hero/footer-banner.webp"
+            imageWidth={1500}
+            imageHeight={685}
+            imageObjectPosition="center 55%"
             accentOutline
           />
         </div>
@@ -191,6 +206,17 @@ export default function Footer() {
                   <RollingText>LinkedIn</RollingText> <ArrowUpRight size={14} aria-hidden="true" />
                 </a>
               </li>
+              <li>
+                <a
+                  href={SOCIAL_LINKS.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Sumit Vishnu on Instagram (opens in a new tab)"
+                  className="footer-link"
+                >
+                  <RollingText>Instagram</RollingText> <ArrowUpRight size={14} aria-hidden="true" />
+                </a>
+              </li>
             </ul>
           </div>
 
@@ -199,23 +225,27 @@ export default function Footer() {
             <ul className="footer-col-list">
               <li>
                 <a
-                  href={SOCIAL_LINKS.resume}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={RESUME_PATH}
                   className="footer-link"
+                  data-cursor="view"
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    openResume(e.currentTarget);
+                  }}
                 >
                   <RollingText>View Resume</RollingText> <ArrowUpRight size={14} aria-hidden="true" />
                 </a>
               </li>
               <li>
-                <a
-                  href={SOCIAL_LINKS.nyxora}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="footer-link"
-                >
-                  <RollingText>NYXORA</RollingText> <ArrowUpRight size={14} aria-hidden="true" />
-                </a>
+                <TransitionLink to="/projects/celebrate" className="footer-link">
+                  <RollingText>Celebrate</RollingText> <ArrowUpRight size={14} aria-hidden="true" />
+                </TransitionLink>
+              </li>
+              <li>
+                <TransitionLink to="/projects/chitti-4-0" className="footer-link">
+                  <RollingText>CHITTI 4.0</RollingText> <ArrowUpRight size={14} aria-hidden="true" />
+                </TransitionLink>
               </li>
             </ul>
           </div>
@@ -440,6 +470,6 @@ export default function Footer() {
           </div>
         </div>
       </div>
-    </footer>
+    </Panel>
   );
 }

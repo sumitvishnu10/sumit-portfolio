@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { gsap, useGSAP, ScrollTrigger, Draggable, MOTION, getQuery, getLenisInstance } from '../../config/motion';
+import { gsap, useGSAP, Draggable, MOTION, getQuery, getLenisInstance } from '../../config/motion';
 
 export default function Marquee({
   items,
@@ -29,62 +29,57 @@ export default function Marquee({
         let offset = direction > 0 ? -singleWidth : 0;
         let isDragging = false;
         let isHovered = false;
+        let isVisible = false;
+        let curTimeScale = direction;
+        let curSkew = 0;
+        let lastWrittenSkew = 0;
 
-        const speedState = { timeScale: direction };
-        const scaleTo = gsap.quickTo(speedState, 'timeScale', {
-          duration: 0.55,
-          ease: MOTION.ease.out,
-        });
-        const skewTo = gsap.quickTo(track, 'skewX', {
-          duration: 0.28,
-          ease: MOTION.ease.out,
-        });
-
+        const setX = gsap.quickSetter(track, 'x', 'px');
+        const setSkew = gsap.quickSetter(track, 'skewX', 'deg');
+        const maxSkew = MOTION.distances.skewMax;
         const getBaseScale = () => (isHovered ? direction * 0.15 : direction);
 
         const tick = () => {
-          if (isDragging) return;
+          if (isDragging || !isVisible) return;
           const dt = gsap.ticker.deltaRatio() / 60;
           const lenis = getLenisInstance();
-          if (lenis && Math.abs(lenis.velocity) > 0.25 && !isHovered) {
-            const boost = gsap.utils.clamp(-3.2, 3.2, lenis.velocity * 0.22);
-            const scrollDir = lenis.velocity >= 0 ? 1 : -1;
-            scaleTo(direction * scrollDir + boost * direction);
+          const v = lenis ? lenis.velocity : 0;
+
+          let targetScale = getBaseScale();
+          let targetSkew = 0;
+          if (Math.abs(v) > 0.25 && !isHovered) {
+            const boost = gsap.utils.clamp(-3.2, 3.2, v * 0.22);
+            const scrollDir = v >= 0 ? 1 : -1;
+            targetScale = direction * scrollDir + boost * direction;
+            targetSkew = gsap.utils.clamp(-maxSkew, maxSkew, v * 0.25);
           }
-          offset += speed * speedState.timeScale * dt;
-          gsap.set(track, { x: wrapX(offset) });
+
+          curTimeScale += (targetScale - curTimeScale) * 0.12;
+          curSkew += (targetSkew - curSkew) * 0.16;
+          if (Math.abs(curSkew) < 0.02) curSkew = 0;
+
+          offset += speed * curTimeScale * dt;
+          setX(wrapX(offset));
+          if (curSkew !== lastWrittenSkew) {
+            lastWrittenSkew = curSkew;
+            setSkew(curSkew);
+          }
         };
 
         gsap.ticker.add(tick);
 
-        // Scroll-reactive velocity, direction boost, and clamped skewX
-        let idleTimer = null;
-        let skewTimer = null;
-        const maxSkew = MOTION.distances.skewMax;
-
-        const scrollTrig = ScrollTrigger.create({
-          start: 0,
-          end: 'max',
-          onUpdate: (self) => {
-            const vel = self.getVelocity();
-            if (Math.abs(vel) > 35) {
-              skewTo(gsap.utils.clamp(-maxSkew, maxSkew, vel / 500));
-              clearTimeout(skewTimer);
-              skewTimer = setTimeout(() => skewTo(0), 110);
-            }
-
-            if (isDragging || isHovered || Math.abs(vel) < 35) return;
-
-            const boost = gsap.utils.clamp(-3.2, 3.2, vel / 650);
-            const reactiveScale = direction * self.direction + boost;
-            scaleTo(reactiveScale);
-
-            clearTimeout(idleTimer);
-            idleTimer = setTimeout(() => {
-              scaleTo(getBaseScale());
-            }, 260);
-          },
-        });
+        let visObserver = null;
+        if (typeof IntersectionObserver !== 'undefined') {
+          visObserver = new IntersectionObserver(
+            (entries) => {
+              isVisible = Boolean(entries[0]?.isIntersecting);
+            },
+            { rootMargin: '250px 0px' }
+          );
+          visObserver.observe(viewport);
+        } else {
+          isVisible = true;
+        }
 
         // Desktop & Touch Draggable with release inertia
         let lastDragX = 0;
@@ -98,24 +93,18 @@ export default function Marquee({
             isDragging = true;
             lastDragX = this.x;
             dragVelocity = 0;
-            gsap.killTweensOf(speedState);
           },
           onDrag() {
             const dx = this.x - lastDragX;
             lastDragX = this.x;
             dragVelocity = dx;
             offset += dx;
-            gsap.set(track, { x: wrapX(offset) });
+            setX(wrapX(offset));
           },
           onRelease() {
             isDragging = false;
             const inertiaScale = gsap.utils.clamp(-6, 6, dragVelocity * 0.32);
-            speedState.timeScale = getBaseScale() + inertiaScale;
-            gsap.to(speedState, {
-              timeScale: getBaseScale(),
-              duration: 1.0,
-              ease: MOTION.ease.out,
-            });
+            curTimeScale = getBaseScale() + inertiaScale;
           },
         });
 
@@ -124,12 +113,10 @@ export default function Marquee({
         const onEnter = () => {
           if (!isFinePointer) return;
           isHovered = true;
-          scaleTo(direction * 0.15);
         };
         const onLeave = () => {
           if (!isFinePointer) return;
           isHovered = false;
-          scaleTo(direction);
         };
 
         viewport.addEventListener('mouseenter', onEnter);
@@ -168,10 +155,8 @@ export default function Marquee({
         window.addEventListener('resize', onResize);
 
         return () => {
-          clearTimeout(idleTimer);
-          clearTimeout(skewTimer);
+          visObserver?.disconnect();
           gsap.ticker.remove(tick);
-          scrollTrig.kill();
           draggable?.kill();
           viewport.removeEventListener('mouseenter', onEnter);
           viewport.removeEventListener('mouseleave', onLeave);

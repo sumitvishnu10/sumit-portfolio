@@ -4,7 +4,6 @@ import githubData from '../../data/github-repos.json';
 import { FEATURED_PROJECTS, PROJECTS } from '../../data/projects';
 import { ALL_SKILLS } from '../../data/skills';
 import { SOCIAL_LINKS } from '../../config/links';
-import { useSplitText } from '../../hooks/useSplitText';
 import { useReveal } from '../../hooks/useReveal';
 import { useTilt } from '../../hooks/useTilt';
 import { useMagnetic } from '../../hooks/useMagnetic';
@@ -30,7 +29,6 @@ export default function GithubProjects() {
     .filter((repo) => !FEATURED_REPO_URLS.has(repo.url))
     .slice(0, 12);
 
-  useSplitText(sectionRef, '#opensource-heading', { start: 'top 85%' });
   useSelectedWorkScroll(sectionRef);
   useReveal(sectionRef, '.gh-stat-num', { type: 'counter', start: 'top 88%' });
   useTilt(sectionRef, '.gh-card', { maxTilt: 4 });
@@ -40,15 +38,14 @@ export default function GithubProjects() {
     <section
       ref={sectionRef}
       id="opensource"
-      data-theme="light"
-      className="gh-section panel topo-bg"
+      className="gh-section topo-bg"
       aria-labelledby="opensource-heading"
     >
       <div className="section-container">
         <div className="gh-header">
           <div>
-            <p className="section-kicker">Selected Work / Open Source</p>
-            <h2 id="opensource-heading" className="gh-heading">
+            <p className="section-kicker" data-reveal="eyebrow">Selected Work / Open Source</p>
+            <h2 id="opensource-heading" className="gh-heading" data-reveal="heading">
               GitHub Repositories
             </h2>
           </div>

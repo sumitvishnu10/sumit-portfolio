@@ -15,6 +15,12 @@ export const EXPERIENCE = [
     ],
     tech: ['React', 'GSAP', 'ScrollTrigger', 'Tailwind CSS', 'PHP', 'PHPMailer', 'Hostinger', 'React Bits'],
     liveUrl: null,
+    cardImageSrc: '/projects/freelance-showcase.webp',
+    cardImageWidth: 1536,
+    cardImageHeight: 1024,
+    cardImageFit: 'contain',
+    cardImageBg: '#F4F1EA',
+    cardLightOverlay: true,
   },
   {
     id: 'inspire-softech',

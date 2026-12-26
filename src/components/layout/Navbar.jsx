@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
-import { SOCIAL_LINKS } from '../../config/links';
+import { SOCIAL_LINKS, RESUME_PATH } from '../../config/links';
 import { PROFILE } from '../../data/profile';
-import { gsap, useGSAP, ScrollTrigger, SplitText, MOTION, scrollToTarget, getLenisInstance } from '../../config/motion';
+import { gsap, useGSAP, ScrollTrigger, SplitText, MOTION, scrollToTarget, getLenisInstance, shouldReduceMotion } from '../../config/motion';
 import {
   goToPanel,
   subscribeHeaderHeroDark,
   subscribeHeroActive,
+  subscribeHeroSnap,
   subscribeActivePanelId,
+  subscribeEngineState,
   setMenuSnapPaused,
 } from '../../config/heroSnap';
 import { useMagnetic } from '../../hooks/useMagnetic';
 import { useHeaderScroll } from '../../hooks/scroll/useHeaderScroll';
-import { useRouteTransition } from '../../context/uiContexts';
+import { useRouteTransition, useResumeViewer } from '../../context/uiContexts';
 import RollingText from '../ui/RollingText';
 
 const OVERLAY_LINKS = [
@@ -24,33 +26,66 @@ const OVERLAY_LINKS = [
   { label: 'Contact', id: 'contact', previewTitle: 'Start a Build', previewTag: PROFILE.badge, tone: '#0E0F0C' },
 ];
 
+function isIgnoredHeaderProbeNode(el) {
+  if (!el || el.nodeType !== 1) return true;
+  return Boolean(
+    el.closest(
+      '.fixed-header, .menu-overlay, .site-bg-layer, .scroll-progress-track, .ambient-grain-overlay, .back-to-top-btn'
+    )
+  );
+}
+
+function measureHeaderProbeX(monogramEl) {
+  const rect = monogramEl?.getBoundingClientRect?.();
+  return rect && rect.width > 0
+    ? Math.max(24, Math.min(window.innerWidth - 24, Math.round(rect.left + rect.width * 0.5)))
+    : 64;
+}
+
+function computeHeaderSurfaceDark(heroDark, probeX = 64) {
+  if (typeof document === 'undefined') return false;
+
+  const probeY = 36;
+
+  if (typeof document.elementsFromPoint === 'function') {
+    const stack = document.elementsFromPoint(probeX, probeY);
+    for (let i = 0; i < stack.length; i += 1) {
+      const el = stack[i];
+      if (isIgnoredHeaderProbeNode(el)) continue;
+
+      const certsEl = el.closest('#certifications, .sc-certs-band');
+      if (certsEl) return true;
+
+      const skillsBand = el.closest('.sc-skills-band');
+      if (skillsBand) return false;
+
+      const panel = el.closest('[data-panel]');
+      if (panel) {
+        if (panel.id === 'home') return heroDark;
+        if (panel.id === 'about') {
+          const aboutSt = ScrollTrigger.getById('about-statement-pin');
+          return !aboutSt || aboutSt.progress < 0.79;
+        }
+        return panel.dataset.theme === 'dark';
+      }
+    }
+  }
+
+  return document.documentElement.dataset.theme === 'dark';
+}
+
 export default function Navbar({ preloaderDone = true }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [overlayMounted, setOverlayMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [heroDark, setHeroDark] = useState(false);
+  const [surfaceDark, setSurfaceDark] = useState(false);
   const [hoveredMenuIdx, setHoveredMenuIdx] = useState(null);
   const [activePanel, setActivePanel] = useState('home');
 
-  useEffect(() => subscribeHeaderHeroDark(setHeroDark), []);
-  useEffect(() => subscribeActivePanelId(setActivePanel), []);
-  useEffect(() => {
-    const syncScrolled = () => {
-      const isPast = window.scrollY > MOTION.distances.headerHideThreshold;
-      setScrolled((prev) => (prev === isPast ? prev : isPast));
-    };
-    const unsubActive = subscribeHeroActive(() => {
-      requestAnimationFrame(syncScrolled);
-    });
-    window.addEventListener('scroll', syncScrolled, { passive: true });
-    return () => {
-      unsubActive();
-      window.removeEventListener('scroll', syncScrolled);
-    };
-  }, []);
-
   const rootRef = useRef(null);
   const headerRef = useRef(null);
+  const monogramRef = useRef(null);
   const overlayRef = useRef(null);
   const menuBtnRef = useRef(null);
   const hasPlayedIntroRef = useRef(false);
@@ -58,6 +93,46 @@ export default function Navbar({ preloaderDone = true }) {
   const skipRestoreScrollRef = useRef(false);
   const location = useLocation();
   const { navigateWithTransition } = useRouteTransition();
+  const { openResume } = useResumeViewer();
+
+  useEffect(() => subscribeHeaderHeroDark(setHeroDark), []);
+  useEffect(() => subscribeActivePanelId(setActivePanel), []);
+  useEffect(() => {
+    let rafId = 0;
+    let cachedProbeX = measureHeaderProbeX(monogramRef.current);
+
+    const syncHeaderState = () => {
+      rafId = 0;
+      const isPast = window.scrollY > MOTION.distances.headerHideThreshold;
+      setScrolled((prev) => (prev === isPast ? prev : isPast));
+      const nextDark = computeHeaderSurfaceDark(heroDark, cachedProbeX);
+      setSurfaceDark((prev) => (prev === nextDark ? prev : nextDark));
+    };
+    const scheduleSync = () => {
+      if (!rafId) rafId = requestAnimationFrame(syncHeaderState);
+    };
+    const onResize = () => {
+      cachedProbeX = measureHeaderProbeX(monogramRef.current);
+      scheduleSync();
+    };
+
+    syncHeaderState();
+    ScrollTrigger.addEventListener('refresh', scheduleSync);
+    const unsubActive = subscribeHeroActive(scheduleSync);
+    const unsubSnap = subscribeHeroSnap(scheduleSync);
+    const unsubEngine = subscribeEngineState(scheduleSync);
+    window.addEventListener('scroll', scheduleSync, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      ScrollTrigger.removeEventListener('refresh', scheduleSync);
+      unsubActive();
+      unsubSnap();
+      unsubEngine();
+      window.removeEventListener('scroll', scheduleSync);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [heroDark, activePanel, location.pathname]);
 
   useMagnetic(rootRef, '[data-magnetic]', [overlayMounted]);
 
@@ -78,33 +153,69 @@ export default function Navbar({ preloaderDone = true }) {
     document.body.style.overflow = 'hidden';
     getLenisInstance()?.stop();
     return () => {
-      document.body.style.overflow = '';
-      getLenisInstance()?.start();
+      if (!document.querySelector('.resume-modal-overlay')) {
+        document.body.style.overflow = '';
+        getLenisInstance()?.start();
+      }
       if (!skipRestoreScrollRef.current) {
         window.scrollTo(0, savedY);
         getLenisInstance()?.scrollTo(savedY, { immediate: true });
       }
       skipRestoreScrollRef.current = false;
       requestAnimationFrame(() => {
-        setMenuSnapPaused(false);
+        if (!document.querySelector('.resume-modal-overlay')) {
+          setMenuSnapPaused(false);
+        }
         ScrollTrigger.update();
       });
     };
   }, [menuOpen]);
 
   useEffect(() => {
+    if (!overlayMounted) return undefined;
+    if (!menuOpen) {
+      const btn = menuBtnRef.current;
+      if (btn && btn.isConnected && !document.querySelector('.resume-modal-overlay')) {
+        requestAnimationFrame(() => btn.focus());
+      }
+      return undefined;
+    }
+
+    const closeBtn = overlayRef.current?.querySelector('.menu-overlay-close');
+    const rafFocus = requestAnimationFrame(() => closeBtn?.focus());
+
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab' || !overlayRef.current) return;
+      const focusables = Array.from(
+        overlayRef.current.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+    return () => {
+      cancelAnimationFrame(rafFocus);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen, overlayMounted]);
 
   // GSAP circle clip-path wipe from Menu button + masked menu link lines + page content scale 0.96
   useGSAP(
     () => {
       if (!overlayMounted || !overlayRef.current) return;
-      const reduced = window.matchMedia(MOTION.queries.reduced).matches;
+      const reduced = shouldReduceMotion();
       const bgWrap = document.getElementById('app-shell-content');
       const btnRect = menuBtnRef.current?.getBoundingClientRect();
       const originX = btnRect ? Math.round(btnRect.left + btnRect.width / 2) : window.innerWidth - 60;
@@ -238,10 +349,11 @@ export default function Navbar({ preloaderDone = true }) {
     <div ref={rootRef}>
       <header
         ref={headerRef}
-        className={`fixed-header ${scrolled ? 'is-scrolled' : ''} ${heroDark ? 'is-hero-dark' : ''}`}
+        className={`fixed-header ${scrolled ? 'is-scrolled' : ''} ${surfaceDark ? 'is-hero-dark' : ''}`}
       >
         <nav className="fixed-nav" aria-label="Primary navigation">
           <a
+            ref={monogramRef}
             href="/"
             onClick={handleBrandClick}
             className="header-monogram header-stagger"
@@ -253,11 +365,15 @@ export default function Navbar({ preloaderDone = true }) {
 
           <div className="header-actions">
             <a
-              href={SOCIAL_LINKS.resume}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={RESUME_PATH}
               className="header-resume-btn header-stagger"
+              data-cursor="view"
               data-magnetic
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                openResume(e.currentTarget);
+              }}
             >
               <RollingText>Resume</RollingText>
               <ArrowUpRight size={14} className="btn-arrow-icon" aria-hidden="true" />
@@ -319,7 +435,7 @@ export default function Navbar({ preloaderDone = true }) {
                     ? 'about'
                     : activePanel === 'split-titles' || activePanel === 'opensource'
                       ? 'projects'
-                      : activePanel === 'skills' || activePanel === 'certifications' || activePanel === 'nyxora'
+                      : activePanel === 'skills' || activePanel === 'certifications' || activePanel === 'celebrate'
                         ? 'experience'
                         : activePanel;
                 const isActive = location.pathname === '/' && mappedActive === item.id;
@@ -384,7 +500,27 @@ export default function Navbar({ preloaderDone = true }) {
                   <a href={SOCIAL_LINKS.linkedin} target="_blank" rel="noopener noreferrer" data-magnetic>
                     <RollingText>LinkedIn ↗</RollingText>
                   </a>
-                  <a href={SOCIAL_LINKS.resume} target="_blank" rel="noopener noreferrer" data-magnetic>
+                  <a
+                    href={SOCIAL_LINKS.instagram}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Sumit Vishnu on Instagram (opens in a new tab)"
+                    data-magnetic
+                  >
+                    <RollingText>Instagram ↗</RollingText>
+                  </a>
+                  <a
+                    href={RESUME_PATH}
+                    data-cursor="view"
+                    data-magnetic
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      const y = savedScrollYRef.current;
+                      closeMenu();
+                      openResume(menuBtnRef.current, y);
+                    }}
+                  >
                     <RollingText>Resume ↗</RollingText>
                   </a>
                 </div>

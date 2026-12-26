@@ -57,11 +57,12 @@ export function useThemeController(scopeRef) {
               start: 'top 52%',
               end: 'bottom 52%',
               onEnter: () => {
+                if (hasScrubbedTheme) return;
                 applyThemeTokens(themeKey, { immediate: reduced });
               },
               onEnterBack: () => {
-                const backKey = hasScrubbedTheme ? 'light' : themeKey;
-                applyThemeTokens(backKey, { immediate: reduced });
+                if (hasScrubbedTheme) return;
+                applyThemeTokens(themeKey, { immediate: reduced });
               },
             });
           });

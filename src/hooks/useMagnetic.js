@@ -9,7 +9,7 @@ export function useMagnetic(scopeRef, selector = '[data-magnetic]', dependencies
       if (!MOTION.toggles.magnetic || !scopeRef?.current) return;
       const mm = gsap.matchMedia();
 
-      mm.add(MOTION.queries.desktop, () => {
+      mm.add(`${MOTION.queries.finePointer} and ${MOTION.queries.desktop}`, () => {
         const targets = Array.from(scopeRef.current.querySelectorAll(selector));
         if (!targets.length) return;
 

@@ -21,7 +21,7 @@ export default function CustomCursor() {
       if (!MOTION.toggles.cursorFollower) return;
       const mm = gsap.matchMedia();
 
-      mm.add(getQuery('desktop'), () => {
+      mm.add(getQuery('finePointer'), () => {
         const dot = dotRef.current;
         const ring = ringRef.current;
         if (!dot || !ring) return;
@@ -40,10 +40,10 @@ export default function CustomCursor() {
 
         const resolveState = (el) => {
           if (!el) return { nextMode: 'default', nextLabel: '' };
-          if (el.closest('input, textarea, select, [contenteditable="true"], .menu-overlay, .hero-stage')) {
+          if (el.closest('input, textarea, select, [contenteditable="true"], .menu-overlay, .resume-modal-overlay, .hero-stage')) {
             return { nextMode: 'hidden', nextLabel: '' };
           }
-          if (el.closest('.hof-card, .mfs-scatter-card, .gh-card, .split-block-card, .split-flank')) {
+          if (el.closest('.hof-card, .mfs-scatter-card, .gh-card, .split-block-card, .split-flank, [data-cursor="view"]')) {
             return { nextMode: 'badge', nextLabel: 'View' };
           }
           if (el.closest('.hof-track-viewport')) {

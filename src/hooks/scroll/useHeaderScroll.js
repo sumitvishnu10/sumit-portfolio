@@ -3,7 +3,9 @@ import {
   useGSAP,
   ScrollTrigger,
   MOTION,
+  shouldReduceMotion,
 } from '../../config/motion';
+import { isHeroPanelActive, isHeaderHeroDark } from '../../config/heroSnap';
 
 /**
  * Header scroll behavior:
@@ -59,7 +61,7 @@ export function useHeaderScroll({
       if (!header) return undefined;
 
       let hidden = false;
-      const reduced = window.matchMedia(MOTION.queries.reduced);
+      const reduced = shouldReduceMotion();
 
       const trig = ScrollTrigger.create({
         start: 0,
@@ -69,7 +71,7 @@ export function useHeaderScroll({
           const isPast = y > MOTION.distances.headerHideThreshold;
           onScrolledChange(isPast);
 
-          if (reduced.matches || menuOpen) {
+          if (reduced || menuOpen || isHeroPanelActive() || isHeaderHeroDark()) {
             if (hidden) {
               hidden = false;
               gsap.set(header, { yPercent: 0 });

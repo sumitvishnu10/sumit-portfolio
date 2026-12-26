@@ -5,6 +5,7 @@ import {
   MOTION,
   getQuery,
 } from '../../config/motion';
+import { usePanelReveal } from './usePanelReveal';
 
 /**
  * Step 4 — Split Titles ("SELECTED WORK / OPEN SOURCE"):
@@ -177,43 +178,6 @@ export function useSplitWorkScroll(sectionRef) {
             }
           });
 
-          // Stack transition into #projects (desktop): scale 0.94, dim, -6vh while #projects overlaps with 24px -> 0 corners
-          const projectsSec = document.getElementById('projects');
-          if (desktop && stage && projectsSec) {
-            scrubTweens.push(
-              gsap.to(stage, {
-                scale: swCfg.stackScaleEnd,
-                yPercent: swCfg.stackYEndVh,
-                opacity: swCfg.stackOpacityEnd,
-                transformOrigin: 'center bottom',
-                ease: MOTION.ease.scrub,
-                scrollTrigger: {
-                  trigger: projectsSec,
-                  start: 'top bottom',
-                  end: 'top top',
-                  scrub: true,
-                },
-              })
-            );
-
-            scrubTweens.push(
-              gsap.fromTo(
-                projectsSec,
-                { clipPath: 'inset(0% 0% 0% 0% round 24px 24px 0px 0px)' },
-                {
-                  clipPath: 'inset(0% 0% 0% 0% round 0px 0px 0px 0px)',
-                  ease: MOTION.ease.scrub,
-                  scrollTrigger: {
-                    trigger: projectsSec,
-                    start: 'top bottom',
-                    end: 'top 15%',
-                    scrub: true,
-                  },
-                }
-              )
-            );
-          }
-
           const hoverCleanups = [];
           if (desktop) {
             cards.forEach((card) => {
@@ -242,7 +206,7 @@ export function useSplitWorkScroll(sectionRef) {
           return () => {
             scrubTweens.forEach((t) => t?.kill());
             hoverCleanups.forEach((fn) => fn());
-            gsap.set([stage, leftFlank, rightFlank, projectsSec].filter(Boolean), {
+            gsap.set([stage, leftFlank, rightFlank].filter(Boolean), {
               clearProps: 'transform,opacity,clipPath',
             });
           };
@@ -257,6 +221,8 @@ export function useSplitWorkScroll(sectionRef) {
  * GitHub Open Source section batched card reveals.
  */
 export function useSelectedWorkScroll(sectionRef) {
+  usePanelReveal(sectionRef, { skipLeave: true });
+
   useGSAP(
     () => {
       const root = sectionRef.current;

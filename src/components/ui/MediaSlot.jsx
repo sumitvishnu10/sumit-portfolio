@@ -5,6 +5,13 @@ export default function MediaSlot({
   tone = 'forest',
   badge,
   imageSrc,
+  imageWidth,
+  imageHeight,
+  imageFit = 'cover',
+  imageBg,
+  lightOverlay = false,
+  imageObjectPosition = 'center',
+  imageLoading = 'lazy',
   alt,
   accentOutline = false,
   showCaption = true,
@@ -54,6 +61,27 @@ export default function MediaSlot({
       border: '#0E0F0C',
       watermark: 'rgba(14, 15, 12, 0.12)',
     },
+    'celebrate-plum': {
+      bg: 'linear-gradient(145deg, var(--celebrate-plum-dark, #32114A) 0%, var(--celebrate-plum, #4A1B6B) 62%, #6C2B9C 100%)',
+      fg: 'var(--celebrate-ivory, #FAFAF9)',
+      muted: 'rgba(250, 250, 249, 0.82)',
+      border: 'var(--celebrate-gold, #E5B869)',
+      watermark: 'rgba(229, 184, 105, 0.18)',
+    },
+    'celebrate-gold': {
+      bg: 'linear-gradient(145deg, #D4A352 0%, var(--celebrate-gold, #E5B869) 55%, #F4D99B 100%)',
+      fg: '#1A1A1A',
+      muted: 'rgba(26, 26, 26, 0.78)',
+      border: 'var(--celebrate-plum, #4A1B6B)',
+      watermark: 'rgba(74, 27, 107, 0.14)',
+    },
+    'celebrate-ivory': {
+      bg: 'linear-gradient(145deg, var(--celebrate-ivory, #FAFAF9) 0%, #F4D5D9 65%, #E8DCE8 100%)',
+      fg: 'var(--celebrate-plum, #4A1B6B)',
+      muted: 'rgba(74, 27, 107, 0.78)',
+      border: 'var(--celebrate-plum, #4A1B6B)',
+      watermark: 'rgba(74, 27, 107, 0.12)',
+    },
   };
 
   const theme = tones[tone] || tones.forest;
@@ -65,23 +93,44 @@ export default function MediaSlot({
           .slice(0, 2)
           .toUpperCase() || 'SV';
 
+  const boxClasses = [
+    'media-slot-box',
+    imageSrc ? 'media-slot-box--photo' : '',
+    imageSrc && imageFit === 'contain' ? 'media-slot-box--contain' : '',
+    imageSrc && lightOverlay ? 'media-slot-box--light-overlay' : '',
+    accentOutline ? 'media-slot-box--accent' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const metaColor = imageSrc ? (lightOverlay ? '#0E0F0C' : '#F6F6F0') : theme.fg;
+  const subColor = imageSrc
+    ? lightOverlay
+      ? 'rgba(14, 15, 12, 0.72)'
+      : 'rgba(246, 246, 240, 0.84)'
+    : theme.muted;
+
   return (
     <figure className={`media-slot ${className}`.trim()} style={style}>
       <div
-        className={`media-slot-box ${accentOutline ? 'media-slot-box--accent' : ''}`}
+        className={boxClasses}
         style={{
           aspectRatio,
-          background: theme.bg,
-          color: theme.fg,
+          background: imageBg || theme.bg,
+          color: metaColor,
           borderColor: accentOutline ? 'var(--color-accent)' : theme.border,
         }}
       >
         {imageSrc ? (
           <img
             src={imageSrc}
+            width={imageWidth}
+            height={imageHeight}
             alt={alt || caption || 'Project visual'}
             className="media-slot-img"
-            loading="lazy"
+            style={{ objectFit: imageFit, objectPosition: imageObjectPosition }}
+            loading={imageLoading}
+            decoding={imageLoading === 'eager' ? 'sync' : 'async'}
           />
         ) : (
           <>
@@ -99,7 +148,7 @@ export default function MediaSlot({
           {badge && <span className="media-slot-badge">{badge}</span>}
           <span className="media-slot-label">{caption || 'Featured Visual'}</span>
           {subcaption && (
-            <span className="media-slot-sub" style={{ color: theme.muted }}>
+            <span className="media-slot-sub" style={{ color: subColor }}>
               {subcaption}
             </span>
           )}

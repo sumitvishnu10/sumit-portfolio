@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { gsap, useGSAP, MOTION } from '../../config/motion';
+import { gsap, useGSAP, MOTION, shouldReduceMotion } from '../../config/motion';
 
 /**
  * Renders Sumit Vishnu's actual handwritten signature (804x1172 RGBA mask)
@@ -23,7 +23,7 @@ export default function Signature({
       const el = wrapRef.current;
       if (!el) return;
 
-      const reduced = window.matchMedia(MOTION.queries.reduced).matches;
+      const reduced = shouldReduceMotion();
 
       if (animateOn === 'none' || reduced) {
         gsap.set(el, {

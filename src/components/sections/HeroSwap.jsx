@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { gsap, useGSAP, MOTION, shouldReduceMotion } from '../../config/motion';
+import { gsap, useGSAP, MOTION, shouldReduceMotion, refreshScrollTriggers } from '../../config/motion';
 import { subscribeHeroSwapPaused } from '../../config/heroSnap';
 
 const ASPECT = 1402 / 1122;
@@ -93,51 +93,51 @@ vec4 evaluateWrap(vec2 uv, float p, vec4 texA) {
 
     // Bend strips gently around cylindrical chest & shoulder curvature
     float bodyCurve = -0.055 * (r.x * r.x);
-    float delay = (fk / 9.0) * 0.09 + hash1(fk * 17.3 + uSeed * 43.1) * 0.07;
-    float local = smoothstep(delay, delay + 0.28, p);
-    float frontX = mix(-0.46, 0.50, local);
+    float delay = (fk / 9.0) * 0.20 + hash1(fk * 17.3 + uSeed * 43.1) * 0.10;
+    float local = smoothstep(delay, delay + 0.40, p);
+    float frontX = mix(-0.48, 0.52, local);
 
     float yCenter = mix(-0.20, 0.22, fk / 8.0) + (hash1(fk * 9.1 + uSeed * 19.0) - 0.5) * 0.036;
     float rag = (vnoise(vec2(r.x * 12.0, r.y * 22.0 + fk * 3.7 + uSeed * 11.0)) - 0.5) * 0.026;
 
-    float halfW = 0.050;
+    float halfW = 0.056;
     float bandDist = abs(r.y + bodyCurve - yCenter) + rag * 0.55;
-    float insideY = 1.0 - smoothstep(halfW - 0.022, halfW + 0.022, bandDist);
-    float shadowY = (1.0 - smoothstep(halfW, halfW + 0.036, bandDist)) * (1.0 - insideY);
+    float insideY = 1.0 - smoothstep(halfW - 0.036, halfW + 0.036, bandDist);
+    float shadowY = (1.0 - smoothstep(halfW, halfW + 0.048, bandDist)) * (1.0 - insideY);
 
     float tipDelta = (frontX + rag) - r.x;
-    float insideX = smoothstep(-0.030, 0.030, tipDelta);
+    float insideX = smoothstep(-0.052, 0.052, tipDelta);
     float sMask = insideX * insideY;
     stripMix = max(stripMix, sMask);
     stripShadow = max(stripShadow, shadowY * insideX);
 
-    float tipBand = smoothstep(0.0, 0.012, tipDelta) * (1.0 - smoothstep(0.030, 0.052, tipDelta));
+    float tipBand = smoothstep(0.0, 0.016, tipDelta) * (1.0 - smoothstep(0.036, 0.068, tipDelta));
     float weave = 0.55 + 0.45 * sin(r.y * 210.0 + r.x * 32.0);
     tipGlow = max(tipGlow, tipBand * insideY * weave * step(0.02, local) * step(local, 0.98));
   }
 
-  float chestBounds = smoothstep(0.54, 0.65, uv.y);
-  float torsoSil = clamp(texA.a + smoothstep(0.22, 0.62, p), 0.0, 1.0);
+  float chestBounds = smoothstep(0.50, 0.68, uv.y);
+  float torsoSil = clamp(texA.a + smoothstep(0.20, 0.68, p), 0.0, 1.0);
   stripMix *= chestBounds * torsoSil;
   stripShadow *= chestBounds * texA.a;
 
   // 2. Torso armor fills smoothly from sternum upward
-  float torsoP = smoothstep(0.18, 0.66, p);
-  float torsoThresh = mix(1.06, 0.42, torsoP);
-  float fbTorso = (fbm(uv * 5.8 + uSeed * 5.3) - 0.5) * 0.14;
-  float torsoMask = smoothstep(torsoThresh - 0.14, torsoThresh + 0.14, uv.y + fbTorso);
+  float torsoP = smoothstep(0.18, 0.76, p);
+  float torsoThresh = mix(1.08, 0.38, torsoP);
+  float fbTorso = (fbm(uv * 5.8 + uSeed * 5.3) - 0.5) * 0.16;
+  float torsoMask = smoothstep(torsoThresh - 0.20, torsoThresh + 0.20, uv.y + fbTorso);
 
   // 3. Jaw wrap -> visor -> cowl sweep smoothly upward without double-exposure ghosting
-  float headP = smoothstep(0.36, 0.96, p);
+  float headP = smoothstep(0.32, 0.98, p);
   float flutter = (vnoise(uv * 8.5 + vec2(0.0, -p * 4.0) + uSeed * 3.1) - 0.5) * 0.010 * (1.0 - headP);
   vec2 uvPinned = getEyePinnedUvB(uv, p);
   vec2 uvB = clamp(uvPinned + vec2(0.0, flutter), 0.0, 1.0);
   vec4 texB = texture2D(uB, uvB);
 
-  float headNoise = (fbm(uv * 6.0 + uSeed * 9.7) - 0.5) * 0.14;
-  float headThresh = mix(0.62, -0.14, headP);
-  float headZone = 1.0 - smoothstep(0.50, 0.65, uv.y);
-  float headMask = headZone * smoothstep(headThresh - 0.14, headThresh + 0.14, uv.y + headNoise);
+  float headNoise = (fbm(uv * 6.0 + uSeed * 9.7) - 0.5) * 0.16;
+  float headThresh = mix(0.66, -0.18, headP);
+  float headZone = 1.0 - smoothstep(0.46, 0.68, uv.y);
+  float headMask = headZone * smoothstep(headThresh - 0.20, headThresh + 0.20, uv.y + headNoise);
 
   // Dissolve outer temple hair cleanly before hood closes
   float templeClip =
@@ -181,8 +181,8 @@ vec4 evaluateSmoke(vec2 uv, float p, vec4 texA) {
   // Outer hood/cape borders beyond Sumit's silhouette vaporize slightly first so no ghost hangs behind hair
   float outerHalo = max(0.0, texBSmoke.a - texA.a);
   float d = nCurl * 0.60 + (1.0 - uv.y) * 0.40 - outerHalo * 0.20;
-  float thresh = mix(0.98, -0.14, dissolve);
-  float edgeWidth = 0.21;
+  float thresh = mix(1.04, -0.18, dissolve);
+  float edgeWidth = 0.28;
 
   float maskKeep = 1.0 - smoothstep(thresh - edgeWidth * 0.55, thresh + edgeWidth * 0.55, d);
 
@@ -257,13 +257,28 @@ function loadHeroImage(webpUrl, pngFallback) {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
+    if ('fetchPriority' in img) img.fetchPriority = 'high';
     img.onload = async () => {
       try {
         if (typeof img.decode === 'function') await img.decode();
       } catch {
         // decode fallback
       }
-      resolve(img);
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bmp = await createImageBitmap(img, {
+            resizeWidth: 1120,
+            resizeHeight: 896,
+            resizeQuality: 'medium',
+            premultiplyAlpha: 'premultiply',
+          });
+          resolve({ source: bmp, premultiplied: true });
+          return;
+        } catch {
+          // fallback to HTMLImageElement
+        }
+      }
+      resolve({ source: img, premultiplied: false });
     };
     img.onerror = () => {
       if (img.src.endsWith('.png')) {
@@ -274,6 +289,25 @@ function loadHeroImage(webpUrl, pngFallback) {
     };
     img.src = webpUrl;
   });
+}
+
+let warmedImgAPromise = null;
+let warmedImgBPromise = null;
+function getHeroImgAPromise() {
+  if (!warmedImgAPromise) {
+    warmedImgAPromise = loadHeroImage('/hero/me-cutout.webp', '/hero/me-cutout.png');
+  }
+  return warmedImgAPromise;
+}
+function getHeroImgBPromise() {
+  if (!warmedImgBPromise) {
+    warmedImgBPromise = loadHeroImage('/hero/moonknight-aligned.webp', '/hero/moonknight-aligned.png');
+  }
+  return warmedImgBPromise;
+}
+
+if (typeof window !== 'undefined') {
+  getHeroImgAPromise().catch(() => { });
 }
 
 // High-FPS GPU-friendly atmospheric overlay (no expensive ctx.filter blur stutter on mobile)
@@ -448,6 +482,7 @@ export default function HeroSwap({ preloaderDone = true }) {
   const swayRef = useRef(null);
   const glCanvasRef = useRef(null);
   const ribbonCanvasRef = useRef(null);
+  const posterRef = useRef(null);
   const fallbackFaceRef = useRef(null);
   const fallbackMaskRef = useRef(null);
 
@@ -465,9 +500,7 @@ export default function HeroSwap({ preloaderDone = true }) {
       if (!rect.width || !rect.height) return;
       const isMobile = window.innerWidth < 768;
       const maxDpr = isMobile ? MOTION.heroSwap.dprMaxMobile : MOTION.heroSwap.dprMaxDesktop;
-      const renderScale = isMobile
-        ? Math.min(window.devicePixelRatio || 1, maxDpr)
-        : Math.max(2, Math.min(window.devicePixelRatio || 1, maxDpr));
+      const renderScale = Math.min(window.devicePixelRatio || 1, maxDpr);
       const pw = Math.min(2103, Math.max(1, Math.round(rect.width * renderScale)));
       const ph = Math.min(1683, Math.max(1, Math.round(rect.height * renderScale)));
       if (glC.width !== pw || glC.height !== ph) {
@@ -540,8 +573,28 @@ export default function HeroSwap({ preloaderDone = true }) {
       let locs = null;
       let fallbackMode = false;
       let tickUnsub = null;
+      let uploadTexFn = null;
+      let loadedImgA = null;
+      let texBRequested = false;
+      const ensureTexB = () => {
+        if (texB || texBRequested || !gl || !uploadTexFn) return;
+        texBRequested = true;
+        getHeroImgBPromise()
+          .then((resB) => {
+            if (disposed || !gl) return;
+            texB = uploadTexFn(resB, 1);
+            if (!hitMask && loadedImgA) {
+              hitMask = buildAlphaMask(loadedImgA.source, resB.source);
+            }
+            if (anim.progress > 0.001) {
+              needsRender = true;
+              renderFrame(true);
+            }
+          })
+          .catch(() => { });
+      };
 
-      const initWebGL = (imgA, imgB) => {
+      const initWebGL = (resA, resB = null) => {
         try {
           if (!glCanvas) throw new Error('WebGL canvas missing');
           const glOpts = {
@@ -581,9 +634,9 @@ export default function HeroSwap({ preloaderDone = true }) {
 
           const verts = new Float32Array([
             -1, -1, 0, 1,
-             1, -1, 1, 1,
-            -1,  1, 0, 0,
-             1,  1, 1, 0,
+            1, -1, 1, 1,
+            -1, 1, 0, 0,
+            1, 1, 1, 0,
           ]);
           vbo = gl.createBuffer();
           gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
@@ -596,34 +649,32 @@ export default function HeroSwap({ preloaderDone = true }) {
           gl.enableVertexAttribArray(aUv);
           gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 16, 8);
 
-          const uploadTex = (img, unit) => {
+          const uploadTex = (texData, unit) => {
             const tex = gl.createTexture();
             gl.activeTexture(gl.TEXTURE0 + unit);
             gl.bindTexture(gl.TEXTURE_2D, tex);
-            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !texData.premultiplied);
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-            if (isWebGL2) {
-              gl.generateMipmap(gl.TEXTURE_2D);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-              if (anisoExt) {
-                const maxAniso = Math.min(
-                  8,
-                  gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4
-                );
-                gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
-              }
-            } else {
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, texData.source);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            if (isWebGL2 && anisoExt) {
+              const maxAniso = Math.min(
+                4,
+                gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 2
+              );
+              gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
             }
             return tex;
           };
 
-          texA = uploadTex(imgA, 0);
-          texB = uploadTex(imgB, 1);
+          uploadTexFn = uploadTex;
+          texA = uploadTex(resA, 0);
+          if (resB) {
+            texB = uploadTex(resB, 1);
+          }
 
           locs = {
             uA: gl.getUniformLocation(prog, 'uA'),
@@ -697,8 +748,8 @@ export default function HeroSwap({ preloaderDone = true }) {
             radius: (48 + Math.random() * 68) * scale,
             alpha: withRibbons ? 0.48 : 0.30,
             phase: Math.random() * Math.PI * 2,
-            duration: 0.48 + Math.random() * 0.22,
-            startTime: nowSec + i * 0.022,
+            duration: 0.36 + Math.random() * 0.16,
+            startTime: nowSec + i * 0.014,
           });
         }
         activePuffs = puffs;
@@ -715,8 +766,8 @@ export default function HeroSwap({ preloaderDone = true }) {
             size: (1.1 + Math.random() * 2.0) * scale,
             alpha: 0.34 + Math.random() * 0.32,
             phase: Math.random() * Math.PI * 2,
-            duration: 0.50 + Math.random() * 0.28,
-            startTime: nowSec + Math.random() * 0.18,
+            duration: 0.38 + Math.random() * 0.18,
+            startTime: nowSec + Math.random() * 0.12,
           });
         }
         activeParticles = parts;
@@ -756,7 +807,7 @@ export default function HeroSwap({ preloaderDone = true }) {
             rotation: 0,
             y: 0,
             duration: 0.22,
-            ease: 'power3.out',
+            ease: 'power2.out',
             overwrite: 'auto',
           });
         }
@@ -802,6 +853,7 @@ export default function HeroSwap({ preloaderDone = true }) {
         needsRender = false;
 
         if (!fallbackMode && gl && locs) {
+          if (anim.progress > 0.001) ensureTexB();
           gl.viewport(0, 0, glCanvas.width, glCanvas.height);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
@@ -834,6 +886,7 @@ export default function HeroSwap({ preloaderDone = true }) {
       };
 
       const startWrapIn = () => {
+        ensureTexB();
         progressTween?.kill();
         styleTween?.kill();
         setIdleGiggleActive(false);
@@ -953,7 +1006,7 @@ export default function HeroSwap({ preloaderDone = true }) {
           leaveDebounce = setTimeout(() => {
             leaveDebounce = null;
             setHoverState(false);
-          }, 55);
+          }, 45);
         }
       };
 
@@ -971,6 +1024,7 @@ export default function HeroSwap({ preloaderDone = true }) {
         const isCoarse = window.matchMedia('(hover: none), (pointer: coarse)').matches;
         if (!isCoarse && window.innerWidth >= 768) return;
         if (!isOverSilhouette(e.clientX, e.clientY)) return;
+        ensureTexB();
         setHoverState(!hovered);
       };
 
@@ -1003,6 +1057,7 @@ export default function HeroSwap({ preloaderDone = true }) {
             hovered,
           }),
           setPreview: (p, styleMix = 0) => {
+            if (p > 0.001) ensureTexB();
             progressTween?.kill();
             styleTween?.kill();
             anim.progress = p;
@@ -1025,6 +1080,10 @@ export default function HeroSwap({ preloaderDone = true }) {
         anim.styleMix = 0;
         needsRender = true;
         renderFrame(true);
+        if (posterRef.current) {
+          posterRef.current.style.opacity = '0';
+          posterRef.current.style.visibility = 'hidden';
+        }
       };
 
       let visObserver = null;
@@ -1050,7 +1109,31 @@ export default function HeroSwap({ preloaderDone = true }) {
 
       const unsubExternal = subscribeHeroSwapPaused((paused) => {
         externalPaused = paused;
-        if (!paused) needsRender = true;
+        if (paused) {
+          if (leaveDebounce) {
+            clearTimeout(leaveDebounce);
+            leaveDebounce = null;
+          }
+          if (hovered) {
+            hovered = false;
+            progressTween?.kill();
+            styleTween?.kill();
+            anim.progress = 0;
+            anim.styleMix = 0;
+            runCssFallbackStep();
+            needsRender = true;
+            renderFrame(true);
+          }
+          eyePulseTween?.pause();
+          idleSwayTween?.pause();
+        } else {
+          needsRender = true;
+          eyePulseTween?.resume();
+          if (!hovered && visibleInViewport && anim.progress <= 0.02) {
+            setIdleGiggleActive(true);
+          }
+          renderFrame(true);
+        }
       });
 
       const onContextLost = (e) => {
@@ -1058,21 +1141,20 @@ export default function HeroSwap({ preloaderDone = true }) {
         externalPaused = true;
       };
       const onContextRestored = () => {
-        Promise.all([
-          loadHeroImage('/hero/me-cutout.webp', '/hero/me-cutout.png'),
-          loadHeroImage('/hero/moonknight-aligned.webp', '/hero/moonknight-aligned.png'),
-        ])
+        Promise.all([getHeroImgAPromise(), getHeroImgBPromise()])
           .then(([a, b]) => {
             if (!disposed) {
+              loadedImgA = a;
               initWebGL(a, b);
               externalPaused = false;
               needsRender = true;
               renderFrame();
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       };
 
+      wrap.addEventListener('pointerenter', ensureTexB, { once: true, passive: true });
       wrap.addEventListener('pointermove', onPointerMove, { passive: true });
       wrap.addEventListener('pointerleave', onPointerLeave);
       wrap.addEventListener('click', onTap);
@@ -1081,15 +1163,16 @@ export default function HeroSwap({ preloaderDone = true }) {
       glCanvas?.addEventListener('webglcontextlost', onContextLost);
       glCanvas?.addEventListener('webglcontextrestored', onContextRestored);
 
-      Promise.all([
-        loadHeroImage('/hero/me-cutout.webp', '/hero/me-cutout.png'),
-        loadHeroImage('/hero/moonknight-aligned.webp', '/hero/moonknight-aligned.png'),
-      ])
-        .then(([imgA, imgB]) => {
+      let idleMaskTimer = 0;
+
+      getHeroImgAPromise()
+        .then((resA) => {
           if (disposed) return;
-          hitMask = buildAlphaMask(imgA, imgB);
-          initWebGL(imgA, imgB);
+          loadedImgA = resA;
+          initWebGL(resA);
           initInteractionsAndIdle();
+          // Warm Moon Knight texture & alpha hitMask smoothly after first paint
+          idleMaskTimer = window.setTimeout(ensureTexB, 900);
         })
         .catch((err) => {
           console.error('[HeroSwap] Texture preload error:', err);
@@ -1097,13 +1180,16 @@ export default function HeroSwap({ preloaderDone = true }) {
             fallbackMode = true;
             setUseCssFallback(true);
             initInteractionsAndIdle();
+            refreshScrollTriggers();
           }
         });
 
       return () => {
         disposed = true;
         delete window.__heroSwapTl;
+        if (idleMaskTimer) clearTimeout(idleMaskTimer);
         if (leaveDebounce) clearTimeout(leaveDebounce);
+        wrap.removeEventListener('pointerenter', ensureTexB);
         tickUnsub?.();
         visObserver?.disconnect();
         unsubExternal();
@@ -1134,17 +1220,30 @@ export default function HeroSwap({ preloaderDone = true }) {
       <div ref={swayRef} className="hero-idle-sway" style={{ width: '100%', height: '100%' }}>
         {!useCssFallback && (
           <>
+            <img
+              ref={posterRef}
+              src="/hero/me-cutout.webp"
+              alt=""
+              aria-hidden="true"
+              width={1402}
+              height={1122}
+              fetchPriority="high"
+              className="hero-fx-poster hero-fx-fallback-img"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
             <canvas
               ref={glCanvasRef}
-              width={2103}
-              height={1683}
+              width={1402}
+              height={1122}
               className="hero-fx-gl"
               aria-label="Sumit Vishnu portrait with smooth bandage wrap and Moon Knight smoke transition"
             />
             <canvas
               ref={ribbonCanvasRef}
-              width={2103}
-              height={1683}
+              width={1402}
+              height={1122}
               className="hero-fx-ribbons"
               aria-hidden="true"
             />

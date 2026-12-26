@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ArrowUpRight, ExternalLink } from 'lucide-react';
 import Footer from '../components/layout/Footer';
@@ -7,12 +7,16 @@ import TransitionLink from '../components/ui/TransitionLink';
 import RollingText from '../components/ui/RollingText';
 import { useRouteTransition } from '../context/uiContexts';
 import { FEATURED_PROJECTS, getProjectById } from '../data/projects';
-import { gsap, useGSAP, MOTION, refreshScrollTriggers } from '../config/motion';
+import { gsap, useGSAP, MOTION, getQuery, getLenisInstance, refreshScrollTriggers } from '../config/motion';
 import { useSplitText } from '../hooks/useSplitText';
 import { useMagnetic } from '../hooks/useMagnetic';
 
 export default function ProjectDetail() {
   const { id } = useParams();
+  return <ProjectDetailView key={id} id={id} />;
+}
+
+function ProjectDetailView({ id }) {
   const pageRef = useRef(null);
   const heroMediaRef = useRef(null);
   const project = getProjectById(id);
@@ -21,9 +25,26 @@ export default function ProjectDetail() {
   useSplitText(pageRef, '.detail-title', { scroll: false, delay: 0.1, dependencies: [id] });
   useMagnetic(pageRef, '[data-magnetic]', [id]);
 
+  useLayoutEffect(() => {
+    const displayTitle = project?.detailTitle || project?.title;
+    document.title = project ? `${displayTitle} | Sumit Vishnu` : 'Project Not Found | Sumit Vishnu';
+
+    const metaDescEl = document.querySelector('meta[name="description"]');
+    const prevMetaDesc = metaDescEl?.getAttribute('content') || '';
+    if (metaDescEl && project?.metaDescription) {
+      metaDescEl.setAttribute('content', project.metaDescription);
+    }
+
+    return () => {
+      if (metaDescEl && project?.metaDescription) {
+        metaDescEl.setAttribute('content', prevMetaDesc);
+      }
+    };
+  }, [id, project]);
+
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.title = project ? `${project.title} | Sumit Vishnu` : 'Project Not Found | Sumit Vishnu';
+    getLenisInstance()?.scrollTo(0, { immediate: true });
     document.fonts?.ready.then(() => refreshScrollTriggers());
   }, [id, project]);
 
@@ -103,30 +124,30 @@ export default function ProjectDetail() {
             '.detail-highlight-item',
             {
               opacity: 0,
-              y: 14,
-              duration: 0.48,
-              stagger: MOTION.experience.bulletStagger,
+              y: 12,
+              duration: 0.35,
+              stagger: { amount: 0.32, from: 'start' },
               ease: MOTION.ease.out,
               clearProps: 'transform,opacity',
             },
-            '-=0.35'
+            '-=0.3'
           )
           .from(
             '.detail-tech-pill',
             {
               opacity: 0,
-              y: 12,
-              scale: 0.82,
-              duration: 0.45,
-              stagger: MOTION.stagger.chips,
+              y: 10,
+              scale: 0.88,
+              duration: 0.35,
+              stagger: { amount: 0.24, from: 'start' },
               ease: MOTION.ease.pop,
               clearProps: 'transform,opacity',
             },
-            '-=0.35'
+            '0.18'
           );
       });
 
-      mm.add(MOTION.queries.reduced, () => {
+      mm.add(getQuery('reduced'), () => {
         gsap.from('.detail-back, .detail-reveal, .detail-highlight-item, .detail-tech-pill', {
           opacity: 0,
           duration: MOTION.duration.fast,
@@ -174,6 +195,9 @@ export default function ProjectDetail() {
     );
   }
 
+  const displayTitle = project.detailTitle || project.title;
+  const displayCategory = project.detailCategory || project.category;
+  const techList = project.detailTech || project.tech;
   const currentIndex = FEATURED_PROJECTS.findIndex((p) => p.id === project.id);
   const pool = currentIndex >= 0 ? FEATURED_PROJECTS : [project];
   const idx = Math.max(0, currentIndex);
@@ -184,8 +208,7 @@ export default function ProjectDetail() {
     <div ref={pageRef} style={{ minHeight: '100svh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--color-bg)' }}>
       <main
         id="main-content"
-        className="section-container"
-        style={{ flex: 1, paddingTop: '6.5rem', paddingBottom: '5rem' }}
+        className="section-container detail-main"
       >
         <div className="detail-back" style={{ marginBottom: '2rem' }}>
           <TransitionLink to="/" state={{ scrollTo: 'projects' }} className="detail-back-link">
@@ -195,25 +218,43 @@ export default function ProjectDetail() {
         </div>
 
         <header style={{ marginBottom: '2.5rem' }}>
-          <div className="detail-reveal" style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <div className="detail-reveal detail-meta-row">
             <span className="detail-num">{project.num}</span>
             <span className="section-kicker" style={{ marginBottom: 0 }}>
-              {[project.category, project.year].filter(Boolean).join(' · ')}
+              {[displayCategory, project.year].filter(Boolean).join(' · ')}
             </span>
           </div>
 
-          <h1 className="detail-title">{project.title}</h1>
+          <h1 key={project.id} className="detail-title">{displayTitle}</h1>
 
           <p className="detail-reveal detail-subtitle">{project.summary}</p>
         </header>
 
         <div ref={heroMediaRef} className="detail-hero-media" style={{ marginBottom: '3rem' }}>
           <MediaSlot
-            caption={[project.title, project.year].filter(Boolean).join(', ')}
-            subcaption={project.category}
-            aspectRatio="16 / 7"
-            tone="forest"
+            caption={[displayTitle, project.year].filter(Boolean).join(', ')}
+            subcaption={displayCategory}
+            aspectRatio={
+              project.id === 'chitti-4-0'
+                ? '16 / 10'
+                : project.id === 'figureverse' || project.id === 'sai-saran-sports'
+                  ? '16 / 8.5'
+                  : project.id === 'yuva-b2b-supplies' ||
+                      project.id === 'kevin-sports' ||
+                      project.id === 'celebrate'
+                    ? '16 / 8'
+                    : '16 / 7'
+            }
+            tone={project.heroTone || (project.id === 'celebrate' ? 'celebrate-plum' : 'forest')}
             badge={project.num}
+            imageSrc={project.imageSrc}
+            imageWidth={project.imageWidth}
+            imageHeight={project.imageHeight}
+            imageFit={project.imageFit}
+            imageBg={project.imageBg}
+            lightOverlay={project.lightOverlay}
+            imageObjectPosition={project.id === 'figureverse' ? 'center 36%' : 'center'}
+            imageLoading="eager"
           />
         </div>
 
@@ -222,12 +263,99 @@ export default function ProjectDetail() {
             <div>
               <h2 className="section-kicker">Overview</h2>
               <p style={{ lineHeight: 1.75 }}>{project.description}</p>
+              {project.vision && (
+                <p
+                  style={{
+                    lineHeight: 1.7,
+                    marginTop: '0.85rem',
+                    fontStyle: 'italic',
+                    color: 'var(--color-secondary)',
+                  }}
+                >
+                  &ldquo;{project.vision}&rdquo;
+                </p>
+              )}
             </div>
+            {project.problem?.length > 0 && (
+              <div>
+                <h2 className="section-kicker">Problem</h2>
+                <ul style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  {project.problem.map((item, i) => (
+                    <li key={i} className="detail-highlight-item" style={{ paddingLeft: '1rem', position: 'relative' }}>
+                      <span aria-hidden="true" style={{ position: 'absolute', left: 0, color: 'var(--color-earth)' }}>
+                        •
+                      </span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {project.highlights?.length > 0 && (
               <div>
-                <h2 className="section-kicker">Build Highlights</h2>
+                <h2 className="section-kicker">{project.highlightsTitle || 'Build Highlights'}</h2>
                 <ul style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                   {project.highlights.map((item, i) => (
+                    <li
+                      key={i}
+                      className="detail-highlight-item"
+                      style={{
+                        paddingLeft: project.numberedHighlights ? '1.55rem' : '1rem',
+                        position: 'relative',
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          color: 'var(--color-earth)',
+                          fontWeight: project.numberedHighlights ? 700 : undefined,
+                        }}
+                      >
+                        {project.numberedHighlights ? `${i + 1}.` : '•'}
+                      </span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {project.keyFeatures?.length > 0 && (
+              <div>
+                <h2 className="section-kicker">Key Features</h2>
+                <ul style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  {project.keyFeatures.map((item, i) => (
+                    <li key={i} className="detail-highlight-item" style={{ paddingLeft: '1rem', position: 'relative' }}>
+                      <span aria-hidden="true" style={{ position: 'absolute', left: 0, color: 'var(--color-earth)' }}>
+                        •
+                      </span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {project.uniqueness?.length > 0 && (
+              <div>
+                <h2 className="section-kicker">What Makes It Unique</h2>
+                <ul style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  {project.uniqueness.map((item, i) => (
+                    <li key={i} className="detail-highlight-item" style={{ paddingLeft: '1rem', position: 'relative' }}>
+                      <span aria-hidden="true" style={{ position: 'absolute', left: 0, color: 'var(--color-earth)' }}>
+                        •
+                      </span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {project.futureScope?.length > 0 && (
+              <div>
+                <h2 className="section-kicker">Future Scope</h2>
+                <ul style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  {project.futureScope.map((item, i) => (
                     <li key={i} className="detail-highlight-item" style={{ paddingLeft: '1rem', position: 'relative' }}>
                       <span aria-hidden="true" style={{ position: 'absolute', left: 0, color: 'var(--color-earth)' }}>
                         •
@@ -250,13 +378,13 @@ export default function ProjectDetail() {
               </div>
             )}
 
-            {project.tech?.length > 0 && (
+            {techList?.length > 0 && (
               <div>
                 <h2 className="section-kicker" style={{ marginBottom: '0.5rem' }}>
                   Tech Stack
                 </h2>
                 <div className="detail-tech-pills">
-                  {project.tech.map((t) => (
+                  {techList.map((t) => (
                     <span key={t} className="detail-tech-pill">
                       {t}
                     </span>
@@ -290,9 +418,53 @@ export default function ProjectDetail() {
                   <ArrowUpRight size={15} className="btn-arrow-icon" aria-hidden="true" />
                 </a>
               )}
+              {project.caseStudyUrl && (
+                <a
+                  href={project.caseStudyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={project.liveUrl || project.repoUrl ? 'btn-outline' : 'btn-solid'}
+                  data-magnetic
+                >
+                  <RollingText>{project.caseStudyLabel || 'Case study'}</RollingText>
+                  <ArrowUpRight size={15} className="btn-arrow-icon" aria-hidden="true" />
+                </a>
+              )}
             </div>
           </aside>
         </div>
+
+        {project.gallery?.length > 0 && (
+          <section className="detail-reveal detail-gallery" aria-label="Project showcase visuals">
+            <h2 className="section-kicker" style={{ marginBottom: '1.25rem' }}>
+              Showcase Visuals
+            </h2>
+            <div className={`detail-gallery-grid ${project.gallery.length <= 2 ? 'detail-gallery-grid--compact' : ''}`}>
+              {project.gallery.map((item, i) => (
+                <MediaSlot
+                  key={item.src || `${item.caption}-${i}`}
+                  aspectRatio={item.aspectRatio || '4 / 3'}
+                  tone={item.tone || 'twilight'}
+                  badge={item.badge || `0${i + 1}`}
+                  caption={item.caption}
+                  subcaption={item.subcaption}
+                  imageSrc={item.src}
+                  imageWidth={item.width}
+                  imageHeight={item.height}
+                  imageFit={item.imageFit}
+                  imageBg={item.imageBg}
+                  lightOverlay={item.lightOverlay}
+                  imageObjectPosition={
+                    item.imageObjectPosition ||
+                    (item.imageFit === 'contain' ? 'center' : item.src ? 'center 22%' : 'center')
+                  }
+                  imageLoading="eager"
+                  showCaption={false}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
         <nav className="detail-reveal detail-pager" aria-label="Project navigation">
           <TransitionLink to={`/projects/${prevProject.id}`} className="detail-pager-link">
@@ -300,7 +472,7 @@ export default function ProjectDetail() {
             <span>
               <span className="detail-pager-dir">Previous</span>
               <span className="detail-pager-name">
-                <RollingText>{prevProject.title}</RollingText>
+                <RollingText>{prevProject.detailTitle || prevProject.title}</RollingText>
               </span>
             </span>
           </TransitionLink>
@@ -313,7 +485,7 @@ export default function ProjectDetail() {
             <span>
               <span className="detail-pager-dir">Next</span>
               <span className="detail-pager-name">
-                <RollingText>{nextProject.title}</RollingText>
+                <RollingText>{nextProject.detailTitle || nextProject.title}</RollingText>
               </span>
             </span>
             <ArrowRight size={16} className="btn-arrow-icon" aria-hidden="true" />

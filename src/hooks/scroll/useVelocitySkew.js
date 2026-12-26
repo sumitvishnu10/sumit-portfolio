@@ -25,6 +25,7 @@ export function useVelocitySkew(scopeRef) {
         const setters = targets.map((el) => gsap.quickSetter(el, 'skewX', 'deg'));
         const skewState = { val: 0 };
         let lastFallbackVel = 0;
+        let isAtZero = true;
 
         const velTrig = ScrollTrigger.create({
           start: 0,
@@ -36,9 +37,12 @@ export function useVelocitySkew(scopeRef) {
 
         const tick = () => {
           const lenis = getLenisInstance();
-          const rawVel = lenis && Math.abs(lenis.velocity) > 0.02
-            ? lenis.velocity * 0.24
-            : lastFallbackVel / 420;
+          const lenisVel = lenis ? lenis.velocity : 0;
+          const rawVel =
+            Math.abs(lenisVel) > 0.02 ? lenisVel * 0.24 : Math.abs(lastFallbackVel) > 2 ? lastFallbackVel / 420 : 0;
+
+          if (rawVel === 0 && isAtZero) return;
+
           const clampedTarget = gsap.utils.clamp(
             -MOTION.distances.skewMax,
             MOTION.distances.skewMax,
@@ -49,6 +53,13 @@ export function useVelocitySkew(scopeRef) {
           lastFallbackVel *= 0.88;
 
           const output = Math.abs(skewState.val) < 0.02 ? 0 : skewState.val;
+          if (output === 0) {
+            if (isAtZero) return;
+            isAtZero = true;
+          } else {
+            isAtZero = false;
+          }
+
           for (let i = 0; i < setters.length; i += 1) {
             setters[i](output);
           }

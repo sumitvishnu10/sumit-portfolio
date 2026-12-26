@@ -69,6 +69,6 @@ export function useSplitText(
         gsap.from(targets, animConfig);
       });
     },
-    { scope: scopeRef, dependencies }
+    { scope: scopeRef, dependencies, revertOnUpdate: true }
   );
 }

@@ -3,6 +3,20 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 
+if (typeof window !== 'undefined') {
+  if ('scrollRestoration' in window.history) {
+    window.history.scrollRestoration = 'manual';
+  }
+  if (window.location.hash && (window.location.pathname === '/' || window.location.pathname === '')) {
+    try {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    } catch {
+      // ignore restricted history environments
+    }
+  }
+  window.scrollTo(0, 0);
+}
+
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);

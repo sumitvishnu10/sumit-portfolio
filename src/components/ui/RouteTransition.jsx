@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { gsap, MOTION, getLenisInstance, refreshScrollTriggers } from '../../config/motion';
+import { gsap, MOTION, getLenisInstance, refreshScrollTriggers, shouldReduceMotion } from '../../config/motion';
 import { RouteTransitionContext } from '../../context/uiContexts';
 
 export function RouteTransitionProvider({ children }) {
@@ -30,7 +30,7 @@ export function RouteTransitionProvider({ children }) {
         flipSnapshotRef.current = null;
       }
 
-      const reduced = window.matchMedia(MOTION.queries.reduced).matches;
+      const reduced = shouldReduceMotion();
       const curtain = curtainRef.current;
 
       const resetScroll = () => {

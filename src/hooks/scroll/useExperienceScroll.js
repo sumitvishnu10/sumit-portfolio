@@ -6,6 +6,7 @@ import {
   MOTION,
   getQuery,
 } from '../../config/motion';
+import { usePanelReveal } from './usePanelReveal';
 
 /**
  * Experience Timeline & Visual Collage scroll effects:
@@ -15,6 +16,8 @@ import {
  * - Desktop hover expands bullets cleanly; collage items stagger in and float subtly.
  */
 export function useExperienceScroll(sectionRef, collageSpecs = []) {
+  usePanelReveal(sectionRef, { skipLeave: true });
+
   useGSAP(
     () => {
       const root = sectionRef.current;
@@ -42,7 +45,7 @@ export function useExperienceScroll(sectionRef, collageSpecs = []) {
             return undefined;
           }
 
-          gsap.from('.fb-desc, .fb-cta', {
+          gsap.from('.fb-cta', {
             y: 22,
             opacity: 0,
             duration: MOTION.duration.base,
@@ -68,40 +71,139 @@ export function useExperienceScroll(sectionRef, collageSpecs = []) {
           );
 
           const collageItems = Array.from(root.querySelectorAll('.fb-collage-item'));
-          collageItems.forEach((item, idx) => {
-            const spec = collageSpecs[idx];
-            gsap.fromTo(
-              item,
-              {
-                x: spec?.flyX ?? 0,
-                y: spec?.flyY ?? 60,
-                rotation: (spec?.rot ?? 0) * 1.8,
-                opacity: 0,
-              },
-              {
-                x: 0,
-                y: 0,
-                rotation: spec?.rot ?? 0,
-                opacity: 1,
-                duration: MOTION.duration.base,
-                delay: idx * 0.07,
-                ease: MOTION.ease.out,
-                clearProps: 'x,y,opacity',
-                scrollTrigger: { trigger: '.fb-collage', start: 'top 82%', once: true },
-              }
-            );
+          const collageCleanups = [];
+          const collageEl = root.querySelector('.fb-collage');
 
-            if (desktop) {
-              gsap.to(item.querySelector('.fb-collage-parallax'), {
-                y: idx % 2 === 0 ? -8 : 8,
-                duration: spec?.floatDur || 3.8,
-                repeat: -1,
-                yoyo: true,
-                ease: 'sine.inOut',
-                delay: idx * 0.2,
+          if (collageEl && collageItems.length) {
+            // Scroll-scrubbed card spread: gathered in a stacked deck on entry -> spreads cleanly into collage across all devices
+            const spreadScale = desktop ? 1 : 0.42;
+            const spreadTl = gsap.timeline({
+              scrollTrigger: {
+                id: 'experience-cards-spread',
+                trigger: collageEl,
+                start: 'top 96%',
+                end: 'top 24%',
+                scrub: 0.25,
+                invalidateOnRefresh: true,
+              },
+            });
+
+            const floatTweens = [];
+
+            collageItems.forEach((item, idx) => {
+              const spec = collageSpecs[idx] || {};
+              const fromX = (spec.spreadX ?? 0) * spreadScale;
+              const fromY = (spec.spreadY ?? 60) * spreadScale;
+              const stackRot = (spec.stackRot ?? 0) * (desktop ? 1 : 0.7);
+              const finalRot = spec.rot ?? 0;
+
+              gsap.set(item, {
+                x: fromX,
+                y: fromY,
+                scale: 0.9,
+                rotation: stackRot,
+                opacity: 0.85,
+              });
+
+              spreadTl.to(
+                item,
+                {
+                  x: 0,
+                  y: 0,
+                  scale: 1,
+                  rotation: finalRot,
+                  opacity: 1,
+                  duration: 0.86,
+                  ease: 'power2.out',
+                },
+                idx * 0.035
+              );
+
+              if (desktop) {
+                floatTweens.push(
+                  gsap.to(item.querySelector('.fb-collage-parallax'), {
+                    y: idx % 2 === 0 ? -8 : 8,
+                    duration: spec?.floatDur || 3.8,
+                    repeat: -1,
+                    yoyo: true,
+                    ease: 'sine.inOut',
+                    delay: idx * 0.2,
+                    paused: true,
+                  })
+                );
+
+                const onEnterCard = () => {
+                  collageItems.forEach((other, j) => {
+                    if (other === item) {
+                      other.style.zIndex = '12';
+                      gsap.to(other, {
+                        rotation: 0,
+                        scale: 1.05,
+                        opacity: 1,
+                        duration: 0.36,
+                        ease: MOTION.ease.out,
+                        overwrite: 'auto',
+                      });
+                    } else {
+                      other.style.zIndex = '';
+                      gsap.to(other, {
+                        rotation: collageSpecs[j]?.rot ?? 0,
+                        scale: 0.98,
+                        opacity: 0.72,
+                        duration: 0.36,
+                        ease: MOTION.ease.out,
+                        overwrite: 'auto',
+                      });
+                    }
+                  });
+                };
+
+                const onLeaveCard = () => {
+                  collageItems.forEach((other, j) => {
+                    other.style.zIndex = '';
+                    gsap.to(other, {
+                      rotation: collageSpecs[j]?.rot ?? 0,
+                      scale: 1,
+                      opacity: 1,
+                      duration: 0.4,
+                      ease: MOTION.ease.out,
+                      overwrite: 'auto',
+                    });
+                  });
+                };
+
+                item.addEventListener('pointerenter', onEnterCard);
+                item.addEventListener('pointerleave', onLeaveCard);
+                collageCleanups.push(() => {
+                  item.removeEventListener('pointerenter', onEnterCard);
+                  item.removeEventListener('pointerleave', onLeaveCard);
+                  item.style.zIndex = '';
+                });
+              }
+            });
+
+            if (floatTweens.length) {
+              const floatVisTrig = ScrollTrigger.create({
+                trigger: collageEl,
+                start: 'top bottom',
+                end: 'bottom top',
+                onEnter: () => floatTweens.forEach((tw) => tw.play()),
+                onEnterBack: () => floatTweens.forEach((tw) => tw.play()),
+                onLeave: () => floatTweens.forEach((tw) => tw.pause()),
+                onLeaveBack: () => floatTweens.forEach((tw) => tw.pause()),
+              });
+
+              collageCleanups.push(() => {
+                floatVisTrig.kill();
+                floatTweens.forEach((tw) => tw.kill());
               });
             }
-          });
+
+            collageCleanups.push(() => {
+              spreadTl.scrollTrigger?.kill();
+              spreadTl.kill();
+            });
+          }
 
           const expList = root.querySelector('.fb-exp-list');
           const railFill = root.querySelector('.fb-exp-rail-fill');
@@ -274,6 +376,7 @@ export function useExperienceScroll(sectionRef, collageSpecs = []) {
 
           return () => {
             focusTriggers.forEach((t) => t.kill());
+            collageCleanups.forEach((fn) => fn());
             hoverCleanups.forEach((fn) => fn());
             splitInstances.forEach((s) => s.revert());
             gsap.set(expItems, { clearProps: 'opacity,transform' });

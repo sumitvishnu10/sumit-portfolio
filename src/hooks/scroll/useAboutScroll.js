@@ -53,7 +53,7 @@ export function useAboutScroll(wrapRef) {
             stagger: MOTION.stagger.lines,
             ease: MOTION.ease.expo,
             clearProps: 'transform,opacity',
-            scrollTrigger: { trigger: storyEl, start: 'top 84%', once: true },
+            scrollTrigger: { trigger: storyEl, start: 'top 96%', once: true },
             onComplete: () => {
               if (!quoteReverted) {
                 quoteReverted = true;
@@ -69,12 +69,12 @@ export function useAboutScroll(wrapRef) {
 
           gsap
             .timeline({
-              scrollTrigger: { trigger: '.mfs-bio', start: 'top 85%', once: true },
+              scrollTrigger: { trigger: storyEl, start: 'top 96%', once: true },
             })
             .from(splitBio.lines, {
               yPercent: 110,
               opacity: 0,
-              duration: MOTION.duration.base,
+              duration: 0.65,
               stagger: MOTION.stagger.lines,
               ease: MOTION.ease.expo,
               clearProps: 'transform,opacity',
@@ -96,7 +96,7 @@ export function useAboutScroll(wrapRef) {
               '-=0.35'
             );
 
-          gsap.fromTo(
+          const mfsBadgePulse = gsap.fromTo(
             '.mfs-badge .hero-badge-pulse',
             { scale: 1, opacity: 1 },
             {
@@ -105,8 +105,24 @@ export function useAboutScroll(wrapRef) {
               duration: MOTION.badge.pulseDuration,
               repeat: -1,
               ease: 'power1.out',
+              paused: true,
             }
           );
+
+          const mfsBadgeEl = storyEl.querySelector('.mfs-badge');
+          let badgeObserver = null;
+          if (mfsBadgeEl && typeof IntersectionObserver !== 'undefined') {
+            badgeObserver = new IntersectionObserver(
+              (entries) => {
+                if (entries[0]?.isIntersecting) mfsBadgePulse.play();
+                else mfsBadgePulse.pause();
+              },
+              { rootMargin: '120px 0px' }
+            );
+            badgeObserver.observe(mfsBadgeEl);
+          } else {
+            mfsBadgePulse.play();
+          }
 
           const cards = Array.from(storyEl.querySelectorAll('.mfs-scatter-card'));
           const parallaxTweens = [];
@@ -126,7 +142,7 @@ export function useAboutScroll(wrapRef) {
             const revealTl = gsap.timeline({
               scrollTrigger: {
                 trigger: card,
-                start: desktop ? 'top 88%' : 'top 90%',
+                start: desktop ? 'top 98%' : 'top 95%',
                 once: true,
               },
             });
@@ -134,7 +150,7 @@ export function useAboutScroll(wrapRef) {
             if (mediaWrap) {
               revealTl.fromTo(
                 mediaWrap,
-                { clipPath: 'inset(100% 0% 0% 0%)', opacity: 0.4 },
+                { clipPath: 'inset(36% 0% 0% 0%)', opacity: 0.75 },
                 {
                   clipPath: 'inset(0% 0% 0% 0%)',
                   opacity: 1,
@@ -240,6 +256,8 @@ export function useAboutScroll(wrapRef) {
           });
 
           return () => {
+            badgeObserver?.disconnect();
+            mfsBadgePulse.kill();
             parallaxTweens.forEach((t) => t?.kill());
             centerTriggers.forEach((t) => t.kill());
             if (!quoteReverted) splitQuote.revert();
